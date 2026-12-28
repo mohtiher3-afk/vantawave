@@ -553,7 +553,7 @@ fun VisualizerStudioScreen(
                             .fillMaxWidth()
                             .heightIn(max = 380.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(top = 12.dp)
+                            .padding(top = 12.dp, bottom = 24.dp)
                     ) {
                         // Loop Visualization Card
                         Surface(

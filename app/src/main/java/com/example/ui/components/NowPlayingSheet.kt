@@ -106,7 +106,8 @@ fun NowPlayingSheet(
 
     // Rotating vinyl disc animation when playing
     val infiniteTransition = rememberInfiniteTransition(label = "disc_rotation")
-    val discRotation by infiniteTransition.animateFloat(
+    val reducedMotion = rememberReducedMotion()
+    val animatedDiscRotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -114,6 +115,7 @@ fun NowPlayingSheet(
         ),
         label = "disc_angle"
     )
+    val discRotation = if (reducedMotion) 0f else animatedDiscRotation
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

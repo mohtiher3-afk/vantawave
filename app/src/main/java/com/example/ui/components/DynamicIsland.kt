@@ -23,10 +23,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -85,6 +88,22 @@ fun DynamicIsland(
         ExportStage.PREPARING, ExportStage.ANALYZING_AUDIO,
         ExportStage.ENCODING_VIDEO, ExportStage.MUXING_AUDIO
     )
+    // Linger briefly on terminal export states so the result is seen
+    // even when the export dialog is closed; then fall back to playback.
+    var terminalStage by remember { mutableStateOf<ExportStage?>(null) }
+    LaunchedEffect(exportProgress.stage) {
+        if (exportProgress.stage in setOf(
+                ExportStage.COMPLETED, ExportStage.FAILED, ExportStage.CANCELLED
+            )
+        ) {
+            terminalStage = exportProgress.stage
+            delay(4_000)
+            terminalStage = null
+        } else if (exporting) {
+            terminalStage = null
+        }
+    }
+    val terminal = terminalStage
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded, currentTrack?.id, exporting) {
         if (expanded) {
@@ -94,13 +113,14 @@ fun DynamicIsland(
     }
 
     AnimatedVisibility(
-        visible = currentTrack != null || exporting,
+        visible = currentTrack != null || exporting || terminal != null,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f))
                 .shadow(16.dp, RoundedCornerShape(50), spotColor = Color(0x66000000))
                 .clip(RoundedCornerShape(50))
@@ -115,7 +135,15 @@ fun DynamicIsland(
                 modifier = Modifier.size(36.dp).clip(CircleShape).background(SunsetGradient),
                 contentAlignment = Alignment.Center
             ) {
-                if (exporting) {
+                if (terminal != null && !exporting) {
+                    Icon(
+                        if (terminal == ExportStage.COMPLETED) Icons.Default.CheckCircle
+                        else Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else if (exporting) {
                     CircularProgressIndicator(
                         progress = { exportProgress.progress.coerceIn(0f, 1f) },
                         modifier = Modifier.size(30.dp),
@@ -137,7 +165,17 @@ fun DynamicIsland(
 
             if (!expanded) {
                 Spacer(Modifier.width(10.dp))
-                if (exporting) {
+                if (terminal != null && !exporting) {
+                    Text(
+                        text = when (terminal) {
+                            ExportStage.COMPLETED -> "Export done"
+                            ExportStage.CANCELLED -> "Export cancelled"
+                            else -> "Export failed"
+                        },
+                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.width(6.dp))
+                } else if (exporting) {
                     Text(
                         text = "${(exportProgress.progress * 100).toInt()}%",
                         color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
@@ -151,17 +189,17 @@ fun DynamicIsland(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.widthIn(max = 170.dp)) {
                     Text(
-                        text = if (exporting) "Exporting video" else (currentTrack?.title ?: ""),
+                        text = if (exporting) "Exporting video" else if (terminal != null) when (terminal) { ExportStage.COMPLETED -> "Export done"; ExportStage.CANCELLED -> "Export cancelled"; else -> "Export failed" } else (currentTrack?.title ?: ""),
                         color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (exporting) exportProgress.message else (currentTrack?.artist ?: ""),
+                        text = if (exporting || terminal != null) exportProgress.message else (currentTrack?.artist ?: ""),
                         color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (!exporting) {
+                if (!exporting && terminal == null) {
                     Spacer(Modifier.width(8.dp))
                     IconButton(onClick = onPlayPauseClick, modifier = Modifier.size(48.dp).testTag("island_play_pause")) {
                         Icon(
@@ -173,7 +211,7 @@ fun DynamicIsland(
                     IconButton(onClick = onNextClick, modifier = Modifier.size(48.dp).testTag("island_next")) {
                         Icon(Icons.Default.SkipNext, contentDescription = "Next Track", tint = Color.White, modifier = Modifier.size(24.dp))
                     }
-                } else {
+                } else if (exporting) {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "${(exportProgress.progress * 100).toInt()}%",
@@ -188,13 +226,15 @@ fun DynamicIsland(
 
 @Composable
 private fun EqualizerBars(isPlaying: Boolean) {
+    val reducedMotion = rememberReducedMotion()
     val transition = rememberInfiniteTransition(label = "island_eq")
-    val phase by transition.animateFloat(
+    val animatedPhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
         label = "eq_phase"
     )
+    val phase = if (reducedMotion) 0f else animatedPhase
     Canvas(modifier = Modifier.width(26.dp).height(18.dp)) {
         val bars = 4
         val barWidth = size.width / (bars * 2 - 1)

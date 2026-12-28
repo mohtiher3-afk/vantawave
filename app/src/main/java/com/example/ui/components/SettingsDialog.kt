@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,6 +109,14 @@ fun SettingsDialog(
                     60 to "60 minutes"
                 )
 
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.55f))
+                        .border(1.dp, VantaSurfaceVariant, RoundedCornerShape(24.dp))
+                        .padding(6.dp)
+                ) {
                 options.forEach { (minutes, label) ->
                     val isSelected = sleepTimerMinutes == minutes
                     Row(
@@ -115,6 +124,7 @@ fun SettingsDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(if (isSelected) VantaSurfaceVariant else Color.Transparent)
+                            .heightIn(min = 48.dp)
                             .clickable { onSetSleepTimer(minutes) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,6 +145,7 @@ fun SettingsDialog(
                             )
                         }
                     }
+                }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -196,7 +207,7 @@ fun SettingsDialog(
                                                 text = accent.displayName,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) Color.White else VantaTextSecondary
+                                                color = if (isSelected) VantaTextPrimary else VantaTextSecondary
                                             )
                                         }
                                         if (isSelected) {
@@ -235,12 +246,21 @@ fun SettingsDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.55f))
+                        .border(1.dp, VantaSurfaceVariant, RoundedCornerShape(24.dp))
+                        .padding(14.dp)
+                ) {
                 Text(
                     text = "VantaWave is a native offline music visualizer & video creator for TikTok, Reels, and YouTube Shorts, with layered effects, karaoke lyrics, and MediaCodec MP4 export. Preview animation is not audio-reactive yet.",
                     fontSize = 12.sp,
                     color = VantaTextMuted,
                     lineHeight = 16.sp
                 )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 

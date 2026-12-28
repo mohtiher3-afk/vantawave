@@ -13,6 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -28,7 +32,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,13 +52,15 @@ import kotlin.math.sin
  */
 @Composable
 fun LivingWaveBackground(modifier: Modifier = Modifier) {
+    val reducedMotion = rememberReducedMotion()
     val transition = rememberInfiniteTransition(label = "living_wave")
-    val phase by transition.animateFloat(
+    val animatedPhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
         label = "wave_phase"
     )
+    val phase = if (reducedMotion) 0f else animatedPhase
     Canvas(modifier = modifier) {
         drawRect(
             Brush.verticalGradient(
@@ -89,6 +97,20 @@ fun LivingWaveBackground(modifier: Modifier = Modifier) {
             listOf(Color(0x80FF6A00), Color(0x80FF4D7E)), 1.7f)
         waveBand(size.height * 0.86f, size.height * 0.04f,
             listOf(Color(0x99FF6A00), Color(0x99FF9500)), 3.4f)
+        // Contrast scrims: keep headers and the floating nav readable
+        // where the sunset is brightest.
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
+                startY = 0f, endY = size.height * 0.22f
+            )
+        )
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.Transparent, Color.White.copy(alpha = 0.35f)),
+                startY = size.height * 0.82f, endY = size.height
+            )
+        )
     }
 }
 
@@ -103,7 +125,7 @@ fun Modifier.glassSurface(
         .clip(shape)
         .background(
             Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.55f), fill, fill.copy(alpha = 0.35f))
+                listOf(Color.White.copy(alpha = 0.72f), fill, fill.copy(alpha = 0.55f))
             )
         )
         .border(1.dp, VantaCardBorder, shape)
@@ -126,8 +148,10 @@ fun BlackCapsuleButton(
     showArrow: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val arrow = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "←" else "→"
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .pressScale(interaction)
             .clip(RoundedCornerShape(50))
             .background(VantaFocusBlack)
@@ -136,10 +160,77 @@ fun BlackCapsuleButton(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = if (showArrow) "$text  →" else text,
+            text = if (showArrow) "$text  $arrow" else text,
             color = Color.White,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+
+/** Consistent editorial screen header: large title + quiet subtitle. */
+@Composable
+fun EditorialHeader(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Black,
+            color = com.example.ui.theme.VantaTextPrimary
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = com.example.ui.theme.VantaTextSecondary
+            )
+        }
+    }
+}
+
+/**
+ * Apple-style segmented control: glass capsule track, selected segment is
+ * a black capsule with white label. 48dp tall, RTL-safe (Row mirrors).
+ */
+@Composable
+fun SegmentedCapsule(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .glassSurface(cornerRadius = 50.dp, fill = Color.White.copy(alpha = 0.55f))
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        labels.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (selected) VantaFocusBlack else Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) Color.White else com.example.ui.theme.VantaTextSecondary,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }

@@ -113,7 +113,6 @@ fun MusicLibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(VantaBackground)
             .padding(top = 16.dp)
             .testTag("music_library_screen")
     ) {
@@ -125,19 +124,10 @@ fun MusicLibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = "Music Library",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = VantaTextPrimary
-                )
-                Text(
-                    text = "${tracks.size} tracks available",
-                    fontSize = 12.sp,
-                    color = VantaTextSecondary
-                )
-            }
+            com.example.ui.components.EditorialHeader(
+                title = "Music Library",
+                subtitle = "${tracks.size} tracks available"
+            )
 
             IconButton(
                 onClick = onRefreshScan,
@@ -172,7 +162,7 @@ fun MusicLibraryScreen(
                     }
                 }
             },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = VantaSurfaceVariant,
                 unfocusedContainerColor = VantaSurface,
@@ -186,35 +176,13 @@ fun MusicLibraryScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tabs
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = Color.Transparent,
-            contentColor = VantaPrimary,
-            indicator = { tabPositions ->
-                TabRowDefaults.SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                    color = VantaSecondary,
-                    height = 3.dp
-                )
-            },
-            divider = {}
-        ) {
-            listOf("All Songs", "Favorites", "Playlists").forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedTab == index) VantaTextPrimary else VantaTextSecondary,
-                            fontSize = 14.sp
-                        )
-                    }
-                )
-            }
-        }
+        // Segmented capsule tabs
+        com.example.ui.components.SegmentedCapsule(
+            labels = listOf("All Songs", "Favorites", "Playlists"),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -257,7 +225,7 @@ fun MusicLibraryScreen(
                         )
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.weight(1f)) {
+                    LazyColumn(modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
                         items(playlists) { playlist ->
                             Surface(
                                 modifier = Modifier
@@ -329,7 +297,8 @@ fun MusicLibraryScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                 ) {
                     items(filteredTracks) { track ->
                         val isCurrent = currentTrack?.id == track.id
