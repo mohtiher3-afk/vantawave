@@ -185,7 +185,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
         bottomBar = {
-            Column {
+            Column(modifier = Modifier.navigationBarsPadding()) {
                 if (currentTrack != null) {
                     val progress = if (durationMs > 0) currentPositionMs.toFloat() / durationMs.toFloat() else 0f
                     MiniPlayer(
@@ -219,6 +219,13 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
         ) {
             LivingWaveBackground(modifier = Modifier.fillMaxSize())
 
+            val islandVisible = currentTrack != null ||
+                exportProgress.stage != com.example.export.ExportStage.IDLE
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (islandVisible) 64.dp else 0.dp)
+            ) {
             when (selectedScreen) {
                 0 -> HomeScreen(
                     tracks = tracks,
@@ -296,6 +303,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                     onDeleteProject = { viewModel.deleteProject(it) },
                     onDeleteExport = { viewModel.deleteExport(it) }
                 )
+            }
             }
             DynamicIsland(
                 currentTrack = currentTrack,

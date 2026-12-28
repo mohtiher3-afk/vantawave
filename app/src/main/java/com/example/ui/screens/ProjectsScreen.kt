@@ -93,45 +93,20 @@ fun ProjectsScreen(
             .testTag("projects_screen")
     ) {
         // Title
-        Text(
-            text = "Projects & Exports",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Black,
-            color = VantaTextPrimary,
+        com.example.ui.components.EditorialHeader(
+            title = "Projects & Exports",
+            subtitle = "${projects.size} projects · ${exports.size} exports",
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tabs
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = Color.Transparent,
-            contentColor = VantaPrimary,
-            indicator = { tabPositions ->
-                TabRowDefaults.SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                    color = VantaSecondary,
-                    height = 3.dp
-                )
-            },
-            divider = {}
-        ) {
-            listOf("Saved Projects (${projects.size})", "Exported Videos (${exports.size})").forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedTab == index) VantaTextPrimary else VantaTextSecondary,
-                            fontSize = 13.sp
-                        )
-                    }
-                )
-            }
-        }
+        com.example.ui.components.SegmentedCapsule(
+            labels = listOf("Saved Projects (${projects.size})", "Exported Videos (${exports.size})"),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -155,7 +130,8 @@ fun ProjectsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                 ) {
                     items(projects) { project ->
                         val primColor = try {
@@ -258,7 +234,8 @@ fun ProjectsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
                 ) {
                     items(exports) { export ->
                         val dateStr = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(export.createdAt))
