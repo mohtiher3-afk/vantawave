@@ -45,10 +45,10 @@ fun VideoExportButton(
     Box(
         modifier = modifier
             .scale(if (isReady) scale else 1f)
-            .shadow(shadowElevation, RoundedCornerShape(12.dp), ambientColor = VantaGlow, spotColor = VantaGlow)
-            .clip(RoundedCornerShape(12.dp))
+            .shadow(shadowElevation, RoundedCornerShape(18.dp), ambientColor = VantaGlow, spotColor = VantaGlow)
+            .clip(RoundedCornerShape(18.dp))
             .then(if (isReady) Modifier.background(NeonPurpleGradient) else Modifier.background(VantaSurfaceElevated))
-            .border(2.dp, borderColor, RoundedCornerShape(12.dp))
+            .border(2.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable(enabled = isReady, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center

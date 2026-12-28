@@ -185,7 +185,7 @@ fun LyricsTimelineEditor(
                 if (segments.isEmpty()) {
                     Surface(
                         color = VantaSurfaceElevated,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
@@ -215,7 +215,7 @@ fun LyricsTimelineEditor(
                                 Button(
                                     onClick = { onReplaceWithTemplate(true) },
                                     colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary),
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(28.dp),
                                     modifier = Modifier.testTag("insert_template_button")
                                 ) {
                                     Text("Insert Starter Template", fontSize = 13.sp)
@@ -226,7 +226,7 @@ fun LyricsTimelineEditor(
                                         showAddDialog = true
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceVariant),
-                                    shape = RoundedCornerShape(20.dp)
+                                    shape = RoundedCornerShape(28.dp)
                                 ) {
                                     Text("Add Line", color = VantaSecondary, fontSize = 13.sp)
                                 }
@@ -276,7 +276,7 @@ fun LyricsTimelineEditor(
                 // Timeline Controls & Scrub Bar
                 Surface(
                     color = VantaSurfaceElevated,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -316,7 +316,7 @@ fun LyricsTimelineEditor(
                                     else onReplaceWithTemplate(true)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceVariant),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(32.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.height(32.dp)
                             ) {
@@ -401,7 +401,7 @@ fun LyricsTimelineEditor(
         Dialog(onDismissRequest = { editingSegment = null }) {
             Surface(
                 color = VantaSurfaceElevated,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(32.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
@@ -472,7 +472,7 @@ fun LyricsTimelineEditor(
         Dialog(onDismissRequest = { showAddDialog = false }) {
             Surface(
                 color = VantaSurfaceElevated,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(32.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
@@ -552,10 +552,10 @@ private fun SegmentTimelineCard(
 
     Surface(
         color = backgroundColor,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable { onTapToSeek() }
             .testTag("lyric_segment_${segment.lineIndex}")
     ) {

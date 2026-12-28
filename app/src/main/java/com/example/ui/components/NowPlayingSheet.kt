@@ -118,8 +118,7 @@ fun NowPlayingSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = VantaBackground,
-        dragHandle = null
+        containerColor = Color(0xFFFFF6EA)
     ) {
         Column(
             modifier = Modifier
@@ -222,7 +221,7 @@ fun NowPlayingSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        fontSize = 20.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = VantaTextPrimary,
                         maxLines = 1,
@@ -382,7 +381,7 @@ fun NowPlayingSheet(
                     .fillMaxWidth()
                     .height(52.dp)
                     .testTag("now_playing_open_studio_cta"),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(32.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = VantaSurfaceVariant
                 )

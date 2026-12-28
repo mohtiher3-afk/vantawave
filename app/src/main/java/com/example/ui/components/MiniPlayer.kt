@@ -74,12 +74,10 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                .shadow(elevation = 10.dp, shape = RoundedCornerShape(20.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, VantaCardBorder, RoundedCornerShape(20.dp))
+                .glassSurface(cornerRadius = 50.dp, fill = Color.White.copy(alpha = 0.6f))
                 .clickable { onExpandPlayerClick() }
                 .testTag("mini_player_bar"),
-            color = VantaSurfaceElevated
+            color = Color.Transparent
         ) {
             Column {
                 Row(
@@ -91,16 +89,16 @@ fun MiniPlayer(
                     // Studio Waveform Indicator Thumbnail
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(VantaSurfaceVariant)
-                            .border(1.dp, if (isPlaying) VantaSecondary.copy(alpha = 0.5f) else VantaCardBorder, RoundedCornerShape(12.dp)),
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(com.example.ui.theme.SunsetGradient)
+                            .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.GraphicEq,
                             contentDescription = "Playing Music",
-                            tint = if (isPlaying) VantaSecondary else VantaTextMuted,
+                            tint = Color.White,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -133,7 +131,7 @@ fun MiniPlayer(
                     IconButton(
                         onClick = onOpenStudioClick,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .testTag("mini_player_open_studio_button")
                     ) {
@@ -151,7 +149,7 @@ fun MiniPlayer(
                     IconButton(
                         onClick = onPlayPauseClick,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(if (isPlaying) VantaPrimary else VantaSecondary)
                             .testTag("mini_player_play_pause_button")
@@ -159,7 +157,7 @@ fun MiniPlayer(
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -170,7 +168,7 @@ fun MiniPlayer(
                     IconButton(
                         onClick = onNextClick,
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .testTag("mini_player_next_button")
                     ) {

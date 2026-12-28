@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -54,16 +56,18 @@ fun VantaBottomNavigationBar(
     items: List<NavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSearchClick: (() -> Unit)? = null
 ) {
+  Row(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp)
+  ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .shadow(elevation = 12.dp, shape = RoundedCornerShape(24.dp), spotColor = Color.Black.copy(alpha = 0.5f))
-            .clip(RoundedCornerShape(24.dp))
-            .background(VantaSurfaceElevated)
-            .border(1.dp, VantaCardBorder, RoundedCornerShape(24.dp))
+        modifier = Modifier
+            .weight(1f)
+            .glassSurface(cornerRadius = 50.dp, fill = Color.White.copy(alpha = 0.55f))
             .testTag("bottom_nav_bar")
     ) {
         Row(
@@ -77,13 +81,13 @@ fun VantaBottomNavigationBar(
                 val isSelected = selectedIndex == index
 
                 val iconTint by animateColorAsState(
-                    targetValue = if (isSelected) VantaSecondary else VantaTextMuted,
+                    targetValue = if (isSelected) Color.White else VantaTextMuted,
                     animationSpec = tween(durationMillis = 200),
                     label = "nav_icon_tint"
                 )
 
                 val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) VantaTextPrimary else VantaTextMuted,
+                    targetValue = if (isSelected) Color.White else VantaTextMuted,
                     animationSpec = tween(durationMillis = 200),
                     label = "nav_label_color"
                 )
@@ -91,15 +95,10 @@ fun VantaBottomNavigationBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(
-                            if (isSelected) VantaPrimary.copy(alpha = 0.15f)
+                            if (isSelected) com.example.ui.theme.VantaFocusBlack
                             else Color.Transparent
-                        )
-                        .border(
-                            1.dp,
-                            if (isSelected) VantaPrimary.copy(alpha = 0.35f) else Color.Transparent,
-                            RoundedCornerShape(16.dp)
                         )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -133,4 +132,22 @@ fun VantaBottomNavigationBar(
             }
         }
     }
+    if (onSearchClick != null) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .glassSurface(cornerRadius = 50.dp, fill = Color.White.copy(alpha = 0.55f))
+                .clickable { onSearchClick() }
+                .testTag("bottom_nav_search"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Search",
+                tint = VantaTextPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+  }
 }

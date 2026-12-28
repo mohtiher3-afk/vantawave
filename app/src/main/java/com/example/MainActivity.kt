@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -72,7 +73,8 @@ import com.example.ui.theme.VantaTextPrimary
 import com.example.ui.theme.VantaWaveTheme
 import com.example.ui.components.VantaBottomNavigationBar
 import com.example.ui.components.NavItem
-import com.example.ui.components.AmbientParticleBackground
+import com.example.ui.components.DynamicIsland
+import com.example.ui.components.LivingWaveBackground
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -150,7 +152,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(drawerContainerColor = Color(0xF2FFF6EA)) {
                 Spacer(Modifier.height(12.dp))
                 NavigationDrawerItem(
                     label = { Text("Home") },
@@ -181,7 +183,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = VantaBackground,
+            containerColor = Color.Transparent,
         bottomBar = {
             Column {
                 if (currentTrack != null) {
@@ -204,7 +206,8 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                         NavItem("Projects", Icons.Filled.Folder, Icons.Outlined.Folder)
                     ),
                     selectedIndex = selectedScreen,
-                    onItemSelected = { selectedScreen = it }
+                    onItemSelected = { selectedScreen = it },
+                    onSearchClick = { selectedScreen = 1 }
                 )
             }
         }
@@ -214,13 +217,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            val activeAccent by viewModel.activeAccent.collectAsState()
-            if (selectedScreen != 2) {
-                AmbientParticleBackground(
-                    modifier = Modifier.fillMaxSize(),
-                    accent = activeAccent
-                )
-            }
+            LivingWaveBackground(modifier = Modifier.fillMaxSize())
 
             when (selectedScreen) {
                 0 -> HomeScreen(
@@ -300,6 +297,16 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                     onDeleteExport = { viewModel.deleteExport(it) }
                 )
             }
+            DynamicIsland(
+                currentTrack = currentTrack,
+                isPlaying = isPlaying,
+                exportProgress = exportProgress,
+                onPlayPauseClick = { viewModel.playOrPause() },
+                onNextClick = { viewModel.next() },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 10.dp)
+            )
         }
     }
 }

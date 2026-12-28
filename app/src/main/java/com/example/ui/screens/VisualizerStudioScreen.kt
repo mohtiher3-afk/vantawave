@@ -272,11 +272,11 @@ fun VisualizerStudioScreen(
             ) {
                 // Mode Indicator Badge
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = VantaGlassSurface,
                     modifier = Modifier
                         .backdropBlur(15f)
-                        .border(1.dp, VantaPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .border(1.dp, VantaPrimary.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -301,11 +301,11 @@ fun VisualizerStudioScreen(
                 // Loop Active Glowing Badge
                 if (isSectionLoopEnabled) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = VantaPrimary.copy(alpha = 0.25f),
                         modifier = Modifier
                             .backdropBlur(15f)
-                            .border(1.dp, VantaSecondary, RoundedCornerShape(12.dp))
+                            .border(1.dp, VantaSecondary, RoundedCornerShape(18.dp))
                             .clickable { onToggleSectionLoop(false) }
                             .testTag("studio_loop_badge")
                     ) {
@@ -415,7 +415,7 @@ fun VisualizerStudioScreen(
                     modifier = Modifier
                         .height(40.dp)
                         .testTag("studio_export_button"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary)
                 ) {
                     Icon(
@@ -559,11 +559,11 @@ fun VisualizerStudioScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(32.dp))
                                 .border(
                                     1.dp,
                                     if (isSectionLoopEnabled) VantaPrimary else VantaCardBorder,
-                                    RoundedCornerShape(16.dp)
+                                    RoundedCornerShape(32.dp)
                                 ),
                             color = if (isSectionLoopEnabled) VantaGlassSurface else VantaSurfaceVariant.copy(alpha = 0.5f)
                         ) {
@@ -995,8 +995,8 @@ fun VisualizerStudioScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, VantaCardBorder, RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(32.dp))
+                                .border(1.dp, VantaCardBorder, RoundedCornerShape(32.dp)),
                             color = VantaSurfaceVariant.copy(alpha = 0.5f)
                         ) {
                             Column(
