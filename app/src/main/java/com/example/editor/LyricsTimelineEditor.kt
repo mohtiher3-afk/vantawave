@@ -41,7 +41,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -66,10 +67,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.ai.TranscriptionProgress
 import com.example.data.AudioTrack
 import com.example.transcription.KaraokeStyle
 import com.example.transcription.LyricsSegment
+import com.example.transcription.LyricsSource
 import com.example.transcription.WordTimestamp
 import com.example.ui.theme.VantaBackground
 import com.example.ui.theme.VantaPrimary
@@ -87,12 +88,12 @@ fun LyricsTimelineEditor(
     segments: List<LyricsSegment>,
     currentPositionMs: Long,
     isPlaying: Boolean,
-    transcriptionProgress: TranscriptionProgress,
+    hasManualLyrics: Boolean = false,
     selectedKaraokeStyle: KaraokeStyle,
     onKaraokeStyleChange: (KaraokeStyle) -> Unit,
     onSeekTo: (Long) -> Unit,
     onPlayPause: () -> Unit,
-    onTranscribeTrack: () -> Unit,
+    onReplaceWithTemplate: (replaceConfirmed: Boolean) -> Unit,
     onNudgeSegment: (segment: LyricsSegment, deltaMs: Long) -> Unit,
     onUpdateSegmentText: (segment: LyricsSegment, newText: String) -> Unit,
     onDeleteSegment: (segment: LyricsSegment) -> Unit,
@@ -105,6 +106,7 @@ fun LyricsTimelineEditor(
     var showAddDialog by remember { mutableStateOf(false) }
     var newSegmentText by remember { mutableStateOf("") }
     var newSegmentTimeMs by remember { mutableStateOf(currentPositionMs) }
+    var showReplaceConfirm by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -137,14 +139,14 @@ fun LyricsTimelineEditor(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "On-Device AI Lyrics Studio",
+                                text = "Lyrics Studio",
                                 color = VantaTextPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "${track.title} • 100% Offline (Airplane Mode Ready)",
+                            text = "${track.title} • ${track.artist}",
                             color = VantaTextMuted,
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -178,47 +180,9 @@ fun LyricsTimelineEditor(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Transcription Progress / AI Trigger Banner
-                if (transcriptionProgress.isRunning) {
-                    Surface(
-                        color = VantaSurfaceElevated,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = transcriptionProgress.stage,
-                                    color = VantaSecondary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${transcriptionProgress.percentage}%",
-                                    color = VantaTextPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(
-                                progress = { transcriptionProgress.percentage / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = VantaSecondary,
-                                trackColor = VantaSurfaceVariant
-                            )
-                        }
-                    }
-                } else if (segments.isEmpty()) {
-                    // Empty state banner
+                // Empty state: no auto-transcription exists in this build, so
+                // offer the labelled template or manual lines — nothing else.
+                if (segments.isEmpty()) {
                     Surface(
                         color = VantaSurfaceElevated,
                         shape = RoundedCornerShape(12.dp),
@@ -233,28 +197,39 @@ fun LyricsTimelineEditor(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "No lyrics extracted yet for this track",
+                                text = "No lyrics yet for this track",
                                 color = VantaTextPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Run on-device AI transcription to automatically extract words & timestamps",
+                                text = "Insert a starter template to edit, or add lines " +
+                                    "manually. Automatic transcription is not available.",
                                 color = VantaTextMuted,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = onTranscribeTrack,
-                                colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary),
-                                shape = RoundedCornerShape(20.dp),
-                                modifier = Modifier.testTag("extract_lyrics_button")
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Extract Lyrics with On-Device AI", fontSize = 13.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { onReplaceWithTemplate(true) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary),
+                                    shape = RoundedCornerShape(20.dp),
+                                    modifier = Modifier.testTag("insert_template_button")
+                                ) {
+                                    Text("Insert Starter Template", fontSize = 13.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        newSegmentTimeMs = currentPositionMs
+                                        showAddDialog = true
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceVariant),
+                                    shape = RoundedCornerShape(20.dp)
+                                ) {
+                                    Text("Add Line", color = VantaSecondary, fontSize = 13.sp)
+                                }
                             }
                         }
                     }
@@ -336,7 +311,10 @@ fun LyricsTimelineEditor(
 
                         Row {
                             Button(
-                                onClick = onTranscribeTrack,
+                                onClick = {
+                                    if (hasManualLyrics) showReplaceConfirm = true
+                                    else onReplaceWithTemplate(true)
+                                },
                                 colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceVariant),
                                 shape = RoundedCornerShape(16.dp),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -344,7 +322,7 @@ fun LyricsTimelineEditor(
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = VantaSecondary, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Re-Analyze", color = VantaSecondary, fontSize = 11.sp)
+                                Text("Template", color = VantaSecondary, fontSize = 11.sp)
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                             IconButton(
@@ -387,6 +365,34 @@ fun LyricsTimelineEditor(
                 }
             }
         }
+    }
+
+    // Confirm before template replacement destroys hand-edited lines
+    if (showReplaceConfirm) {
+        AlertDialog(
+            onDismissRequest = { showReplaceConfirm = false },
+            title = { Text("Replace edited lyrics?", color = VantaTextPrimary) },
+            text = {
+                Text(
+                    "You edited some lines by hand. Replacing them with the " +
+                        "starter template cannot be undone.",
+                    color = VantaTextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReplaceConfirm = false
+                    onReplaceWithTemplate(true)
+                }) { Text("Replace", color = VantaSecondary) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReplaceConfirm = false }) {
+                    Text("Cancel", color = VantaTextSecondary)
+                }
+            },
+            containerColor = VantaSurfaceElevated,
+            titleContentColor = VantaTextPrimary
+        )
     }
 
     // Edit Segment Dialog
@@ -582,7 +588,7 @@ private fun SegmentTimelineCard(
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${(segment.confidence * 100).toInt()}% conf",
+                        text = sourceLabel(segment),
                         color = VantaTextMuted,
                         fontSize = 10.sp
                     )
@@ -664,4 +670,14 @@ private fun SegmentTimelineCard(
             }
         }
     }
+}
+
+private fun sourceLabel(segment: LyricsSegment): String {
+    val base = when (segment.source) {
+        LyricsSource.TEMPLATE -> "Template"
+        LyricsSource.USER_EDITED -> "Edited"
+        LyricsSource.TRANSCRIBED -> "Transcribed"
+        LyricsSource.UNKNOWN -> "Saved"
+    }
+    return if (segment.timingEstimated) "$base • est. timing" else base
 }

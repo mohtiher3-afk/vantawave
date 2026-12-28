@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -38,9 +36,6 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -56,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.performance.PerformanceReporter
 import com.example.ui.MainViewModel
 import com.example.ui.components.ExportVideoDialog
@@ -101,17 +96,6 @@ class MainActivity : ComponentActivity() {
 fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReporter) {
     var selectedScreen by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(selectedScreen) {
-        val screenName = when (selectedScreen) {
-            0 -> "Home"
-            1 -> "Library"
-            2 -> "Studio"
-            3 -> "Projects"
-            4 -> "Uploader"
-            else -> "Unknown"
-        }
-    }
-
     var showNowPlayingSheet by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
@@ -139,9 +123,9 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
     val exportProgress by viewModel.exportProgress.collectAsState()
     val currentLyricsSegments by viewModel.currentLyricsSegments.collectAsState()
     val isLyricsEditorOpen by viewModel.isLyricsEditorOpen.collectAsState()
-    val isModelManagerOpen by viewModel.isModelManagerOpen.collectAsState()
-    val transcriptionProgress by viewModel.transcriptionProgress.collectAsState()
-    val modelInfo by viewModel.modelInfo.collectAsState()
+    val hasManualLyrics by viewModel.hasManualLyrics.collectAsState()
+    val exportDialogSession by viewModel.exportDialogSession.collectAsState()
+    val isProjectDirty by viewModel.isProjectDirty.collectAsState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -177,7 +161,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                     }
                 )
                 NavigationDrawerItem(
-                    label = { Text("Saved Recordings") },
+                    label = { Text("Projects") },
                     selected = selectedScreen == 3,
                     onClick = {
                         selectedScreen = 3
@@ -198,17 +182,6 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = VantaBackground,
-        floatingActionButton = {
-            if (selectedScreen == 0) {
-                FloatingActionButton(
-                    onClick = { viewModel.startRecording() },
-                    containerColor = VantaPrimary,
-                    contentColor = Color.White
-                ) {
-                    Icon(Icons.Default.GraphicEq, contentDescription = "Start Recording")
-                }
-            }
-        },
         bottomBar = {
             Column {
                 if (currentTrack != null) {
@@ -299,7 +272,11 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                     onOpenExport = { viewModel.openExportDialog() },
                     onSaveProject = { viewModel.saveCurrentProject() },
                     onOpenLyricsEditor = { viewModel.openLyricsEditor() },
-                    onOpenModelManager = { viewModel.openModelManager() },
+                    hasManualLyrics = hasManualLyrics,
+                    isProjectDirty = isProjectDirty,
+                    onInsertTemplateLyrics = { song, artist, lang, confirmed ->
+                        viewModel.insertTemplateLyrics(song, artist, lang, confirmed)
+                    },
                     isSectionLoopEnabled = isSectionLoopEnabled,
                     loopStartMs = loopStartMs,
                     loopEndMs = loopEndMs,
@@ -356,6 +333,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
     if (isExportDialogOpen) {
         val targetTrack = currentTrack ?: tracks.firstOrNull()
         if (targetTrack != null) {
+            key(exportDialogSession) {
             ExportVideoDialog(
                 track = targetTrack,
                 renderConfig = renderConfig,
@@ -365,6 +343,7 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                 onCancelExport = { viewModel.cancelExport() },
                 onDismiss = { viewModel.closeExportDialog() }
             )
+            }
         }
     }
 
@@ -386,12 +365,16 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
                 segments = currentLyricsSegments,
                 currentPositionMs = currentPositionMs,
                 isPlaying = isPlaying,
-                transcriptionProgress = transcriptionProgress,
+                hasManualLyrics = hasManualLyrics,
                 selectedKaraokeStyle = renderConfig.karaokeStyle,
                 onKaraokeStyleChange = { viewModel.setKaraokeStyle(it) },
                 onSeekTo = { viewModel.seekTo(it) },
                 onPlayPause = { viewModel.playOrPause() },
-                onTranscribeTrack = { viewModel.transcribeCurrentTrack(targetTrack) },
+                onReplaceWithTemplate = { confirmed ->
+                    viewModel.insertTemplateLyrics(
+                        targetTrack.title, targetTrack.artist, "English", confirmed
+                    )
+                },
                 onNudgeSegment = { seg, delta -> viewModel.nudgeSegment(seg, delta) },
                 onUpdateSegmentText = { seg, text -> viewModel.updateSegmentText(seg, text) },
                 onDeleteSegment = { seg -> viewModel.deleteSegment(seg) },
@@ -402,11 +385,4 @@ fun MainContent(viewModel: MainViewModel, performanceReporter: PerformanceReport
         }
     }
 
-    if (isModelManagerOpen) {
-        com.example.ui.components.ModelManagerDialog(
-            modelInfo = modelInfo,
-            onVerifyModel = { viewModel.verifyModel() },
-            onDismiss = { viewModel.closeModelManager() }
-        )
-    }
 }

@@ -199,7 +199,7 @@ fun ExportVideoDialog(
                         )
 
                         Text(
-                            text = "Saved to Movies/VantaWave",
+                            text = exportProgress.outputFile?.let { "Saved to ${it.parent}" } ?: "Saved",
                             fontSize = 13.sp,
                             color = VantaTextSecondary
                         )

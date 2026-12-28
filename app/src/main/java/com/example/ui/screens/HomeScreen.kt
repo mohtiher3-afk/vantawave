@@ -126,14 +126,14 @@ fun HomeScreen(
 
                     Column {
                         Text(
-                            text = "VantaWave AI",
+                            text = "VantaWave",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
                             color = VantaTextPrimary,
                             letterSpacing = 0.5.sp
                         )
                         Text(
-                            text = "Music • Visuals • AI Lyrics",
+                            text = "Music • Visuals • Lyrics",
                             fontSize = 12.sp,
                             color = VantaSecondary,
                             fontWeight = FontWeight.Medium
@@ -211,7 +211,7 @@ fun HomeScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Offline AI Audio Workstation",
+                                    text = "Offline Music Visualizer",
                                     fontSize = 12.sp,
                                     color = VantaTextSecondary,
                                     fontWeight = FontWeight.Medium
@@ -222,7 +222,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "Audio Visualizer &\nAI Lyric Video Studio",
+                            text = "Music Visualizer &\nLyric Video Studio",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
                             color = VantaTextPrimary,
@@ -233,7 +233,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Real-time FFT audio spectrum analysis, customizable particle dynamics, and on-device offline AI karaoke lyrics.",
+                            text = "Layered visual effects, karaoke lyrics you control, and MP4 export. Preview animation is not audio-reactive yet.",
                             fontSize = 13.sp,
                             color = VantaTextSecondary,
                             lineHeight = 18.sp
@@ -369,7 +369,7 @@ fun HomeScreen(
                     color = VantaTextPrimary
                 )
                 Text(
-                    text = "${VisualizerPreset.ALL_PRESETS.size} Modes",
+                    text = "${VisualizerPreset.ALL_PRESETS.size} Presets",
                     fontSize = 12.sp,
                     color = VantaSecondary
                 )

@@ -1,6 +1,8 @@
 package com.example.effects
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
@@ -270,7 +272,7 @@ object KaraokeLyricsRenderer {
         }
         val isRtl = activeSegment.isRtl
         textPaint.textSize = baseFontSize
-        val spaceWidth = textPaint.measureText(\" \")
+        val spaceWidth = textPaint.measureText(" ")
         val wordWidths = words.map { textPaint.measureText(it.word) }
         val totalLineWidth = wordWidths.sum() + spaceWidth * (words.size - 1)
         var startX = if (isRtl) (width / 2f) + (totalLineWidth / 2f) else (width / 2f) - (totalLineWidth / 2f)
@@ -301,7 +303,7 @@ object KaraokeLyricsRenderer {
         canvas.drawText(activeSegment.text, width / 2f, centerY, textPaint)
         val textWidth = textPaint.measureText(activeSegment.text)
         val linePaint = Paint().apply {
-            style = Style.STROKE
+            style = Paint.Style.STROKE
             strokeWidth = 4f
             shader = LinearGradient(
                 (width / 2f) - (textWidth / 2f), 0f, 

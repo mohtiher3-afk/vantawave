@@ -15,8 +15,6 @@ class VantaWaveApplication : Application() {
     val audioRepository by lazy { AudioRepository(this) }
     val audioPlayer by lazy { VantaAudioPlayer(this) }
     val videoExportManager by lazy { VideoExportManager(this) }
-    val modelManager by lazy { com.example.ai.ModelManager(this) }
-    val transcriptionEngine: com.example.ai.TranscriptionEngine by lazy { com.example.ai.OnnxQuantizedTranscriptionEngine(this, modelManager) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

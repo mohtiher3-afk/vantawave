@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -29,7 +30,10 @@ data class VisualizerProject(
     val particleCount: Int = 120,
     val customImageUri: String? = null,
     val showTextOverlay: Boolean = true,
-    val layersJson: String = "[]", // JSON array of VisualEffect
+    val layersJson: String = "[]", // legacy JSON array of VisualEffect (kept in sync)
+    /** Canonical versioned design JSON (RenderConfigCodec). Empty for pre-stage-1 projects. */
+    @ColumnInfo(defaultValue = "''")
+    val configJson: String = "",
     val cloneCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val lastModifiedAt: Long = System.currentTimeMillis()

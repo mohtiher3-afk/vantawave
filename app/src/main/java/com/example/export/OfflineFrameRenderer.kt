@@ -9,7 +9,10 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import com.example.data.VisualizerMode
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import com.example.visualizer.BackgroundType
+import com.example.visualizer.VisualEffect
 import com.example.visualizer.Particle
 import com.example.visualizer.VisualizerRenderConfig
 import kotlin.math.PI
@@ -59,8 +62,9 @@ class OfflineFrameRenderer(
         particles: List<Particle>,
         timeSeconds: Float
     ) {
-        // 1. Draw solid dark background
+        // 1. Draw solid dark background, then the saved background photo if any
         canvas.drawColor(backgroundIntColor)
+        drawBackgroundPhoto(canvas)
 
         // 2. Draw subtle background radial ambient glow
         val center = Pair(width / 2f, height / 2f)
@@ -77,13 +81,18 @@ class OfflineFrameRenderer(
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
         bgPaint.shader = null
 
-        // 3. Render visualizer mode
-        when (config.mode) {
-            VisualizerMode.SPECTRUM_BARS -> renderSpectrumBars(canvas, fftData)
-            VisualizerMode.CIRCULAR_SPECTRUM -> renderCircularSpectrum(canvas, fftData, timeSeconds)
-            VisualizerMode.WAVEFORM -> renderWaveform(canvas, waveformData)
-            VisualizerMode.RADIAL_RINGS -> renderRadialRings(canvas, fftData, timeSeconds)
-            VisualizerMode.PARTICLE_BURST -> renderParticleBurst(canvas, fftData, particles)
+        // 3. Render every saved layer, in order — export must show the design
+        // the user saved, not a single legacy mode.
+        for (layer in config.layers) {
+            when (layer) {
+                is VisualEffect.SpectrumBars -> renderSpectrumBars(canvas, fftData, layer)
+                is VisualEffect.CircularSpectrum -> renderCircularSpectrum(canvas, fftData, timeSeconds, layer)
+                is VisualEffect.NeonWave -> renderWaveform(canvas, waveformData, layer.amplitude, layer.glowIntensity)
+                is VisualEffect.RadialRings -> renderRadialRings(canvas, fftData, timeSeconds, layer)
+                is VisualEffect.ParticleBurst -> renderParticleBurst(canvas, fftData, particles)
+                is VisualEffect.CyberGrid -> renderCyberGrid(canvas, fftData, timeSeconds, layer)
+                is VisualEffect.NeonLiquidWave -> renderNeonLiquidWave(canvas, waveformData, timeSeconds, layer)
+            }
         }
 
         // 4. Render synchronized karaoke lyrics layer
@@ -110,14 +119,14 @@ class OfflineFrameRenderer(
         }
     }
 
-    private fun renderSpectrumBars(canvas: Canvas, fftData: FloatArray) {
-        val barCount = config.barCount.coerceIn(16, 96)
+    private fun renderSpectrumBars(canvas: Canvas, fftData: FloatArray, layer: VisualEffect.SpectrumBars) {
+        val barCount = layer.barCount.coerceIn(16, 96)
         val spacing = (width * 0.05f) / barCount
         val totalSpacing = spacing * (barCount + 1)
         val barWidth = ((width - totalSpacing) / barCount).coerceAtLeast(3f)
 
         val centerY = height * 0.65f
-        val maxBarHeight = height * 0.42f * config.sensitivity
+        val maxBarHeight = height * 0.42f * config.sensitivity * layer.sensitivity
 
         val shader = LinearGradient(
             0f, centerY - maxBarHeight, 0f, centerY,
@@ -155,7 +164,7 @@ class OfflineFrameRenderer(
         visualizerPaint.shader = null
     }
 
-    private fun renderCircularSpectrum(canvas: Canvas, fftData: FloatArray, timeSeconds: Float) {
+    private fun renderCircularSpectrum(canvas: Canvas, fftData: FloatArray, timeSeconds: Float, layer: VisualEffect.CircularSpectrum) {
         val centerX = width / 2f
         val centerY = height / 2f
         val minDim = minOf(width, height)
@@ -167,7 +176,7 @@ class OfflineFrameRenderer(
         } else 0.5f
 
         val pulsedRadius = baseRadius + bassEnergy * (minDim * 0.05f)
-        val barCount = config.barCount.coerceIn(24, 96)
+        val barCount = layer.barCount.coerceIn(24, 96)
 
         // Draw inner orbit ring
         visualizerPaint.shader = null
@@ -198,9 +207,9 @@ class OfflineFrameRenderer(
         }
     }
 
-    private fun renderWaveform(canvas: Canvas, waveformData: FloatArray) {
+    private fun renderWaveform(canvas: Canvas, waveformData: FloatArray, amplitude: Float = 1f, glow: Float = config.glowIntensity) {
         val centerY = height * 0.5f
-        val maxAmplitude = height * 0.25f * config.sensitivity
+        val maxAmplitude = height * 0.25f * config.sensitivity * amplitude
         if (waveformData.isEmpty()) return
 
         val path = Path()
@@ -231,7 +240,7 @@ class OfflineFrameRenderer(
 
         // Outer glow pass
         visualizerPaint.strokeWidth = 12f
-        visualizerPaint.alpha = (70 * config.glowIntensity).toInt()
+        visualizerPaint.alpha = (70 * glow).toInt()
         canvas.drawPath(path, visualizerPaint)
 
         // Core bright line
@@ -241,7 +250,7 @@ class OfflineFrameRenderer(
         visualizerPaint.shader = null
     }
 
-    private fun renderRadialRings(canvas: Canvas, fftData: FloatArray, timeSeconds: Float) {
+    private fun renderRadialRings(canvas: Canvas, fftData: FloatArray, timeSeconds: Float, layer: VisualEffect.RadialRings) {
         val centerX = width / 2f
         val centerY = height / 2f
         val maxRadius = maxOf(width, height) * 0.45f
@@ -251,7 +260,7 @@ class OfflineFrameRenderer(
         } else 0.5f
 
         visualizerPaint.style = Paint.Style.STROKE
-        val ringCount = 6
+        val ringCount = layer.ringCount.coerceIn(1, 24)
         for (i in 0 until ringCount) {
             val progress = ((timeSeconds * 0.5f + i.toFloat() / ringCount) % 1.0f)
             val currentRadius = progress * maxRadius * (1f + bassEnergy * 0.2f)
@@ -300,6 +309,94 @@ class OfflineFrameRenderer(
             textPaint.color = android.graphics.Color.LTGRAY
             textPaint.textSize = (width * 0.038f).coerceIn(18f, 36f)
             canvas.drawText(config.artistText, margin, textY + textPaint.textSize * 1.4f, textPaint)
+        }
+    }
+
+    private var backgroundBitmap: Bitmap? = null
+    private var backgroundBitmapPath: String? = null
+
+    /**
+     * Draw the saved background photo (copied into app storage when picked).
+     * Content URIs from older saves cannot be decoded here without a
+     * Context; those exports fall back to the color background rather than
+     * pretending the photo is present.
+     */
+    private fun drawBackgroundPhoto(canvas: Canvas) {
+        val bg = config.backgroundConfig
+        if (bg.type != BackgroundType.IMAGE) return
+        val path = bg.assetPath ?: return
+        if (path.startsWith("content://") || path.startsWith("file://")) return
+        if (backgroundBitmapPath != path) {
+            backgroundBitmap?.recycle()
+            backgroundBitmap = try {
+                BitmapFactory.decodeFile(path)
+            } catch (e: Exception) {
+                null
+            }
+            backgroundBitmapPath = path
+        }
+        val bitmap = backgroundBitmap ?: return
+        val scale = maxOf(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+        val scaledW = bitmap.width * scale
+        val scaledH = bitmap.height * scale
+        val left = (width - scaledW) / 2f
+        val top = (height - scaledH) / 2f
+        bgPaint.alpha = (bg.opacity.coerceIn(0f, 1f) * 255).toInt()
+        canvas.drawBitmap(
+            bitmap,
+            Rect(0, 0, bitmap.width, bitmap.height),
+            RectF(left, top, left + scaledW, top + scaledH),
+            bgPaint
+        )
+        bgPaint.alpha = 255
+    }
+
+    private fun renderCyberGrid(canvas: Canvas, fftData: FloatArray, timeSeconds: Float, layer: VisualEffect.CyberGrid) {
+        val centerX = width / 2f
+        val horizonY = height * 0.5f
+        val offset = (timeSeconds * 50f * layer.speed) % 100f
+        visualizerPaint.style = Paint.Style.STROKE
+        visualizerPaint.strokeWidth = 2f
+        visualizerPaint.color = adjustAlpha(primaryIntColor, 0.4f)
+        val path = Path()
+        var x = -width.toFloat()
+        while (x <= width) {
+            path.moveTo(centerX + x, height.toFloat())
+            path.lineTo(centerX + x * 2f, horizonY)
+            x += 100f
+        }
+        var y = 0f
+        while (y <= height) {
+            val currentY = horizonY + y * 0.5f + offset
+            if (currentY < height) {
+                path.moveTo(0f, currentY)
+                path.lineTo(width.toFloat(), currentY)
+            }
+            y += 50f
+        }
+        canvas.drawPath(path, visualizerPaint)
+    }
+
+    private fun renderNeonLiquidWave(canvas: Canvas, waveformData: FloatArray, timeSeconds: Float, layer: VisualEffect.NeonLiquidWave) {
+        if (waveformData.isEmpty()) return
+        val centerY = height * 0.5f
+        visualizerPaint.style = Paint.Style.STROKE
+        visualizerPaint.strokeCap = Paint.Cap.ROUND
+        visualizerPaint.strokeWidth = 8f
+        for (i in 0..2) {
+            val path = Path()
+            val dx = width.toFloat() / (waveformData.size - 1).coerceAtLeast(1)
+            for (j in waveformData.indices) {
+                val x = j * dx
+                val y = centerY + waveformData[j] * height * 0.2f * layer.intensity +
+                    sin(timeSeconds + j * 0.1f + i * 0.3f) * 20f
+                if (j == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            visualizerPaint.color = adjustAlpha(
+                if (i % 2 == 0) primaryIntColor else secondaryIntColor,
+                0.4f - i * 0.1f
+            )
+            canvas.drawPath(path, visualizerPaint)
         }
     }
 

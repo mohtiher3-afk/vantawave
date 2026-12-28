@@ -2,6 +2,7 @@ package com.example.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.visualizer.VisualEffect
 
 @Entity(tableName = "playlists")
 data class PlaylistEntity(
@@ -184,3 +185,36 @@ data class VisualizerPreset(
         )
     }
 }
+
+/**
+ * Map a legacy single-mode preset/project onto the layered model.
+ * WAVEFORM has no dedicated layer type; NeonWave is its layered equivalent.
+ * Modes with no layer equivalent (VINYL_ORBIT, GLITCH_SPECTRUM,
+ * STARFIELD_DRIFT) fall back to SpectrumBars rather than failing to open.
+ */
+fun VisualizerMode.toLayer(
+    barCount: Int = 48,
+    particleCount: Int = 120,
+    sensitivity: Float = 1.0f,
+    glowIntensity: Float = 0.85f
+): VisualEffect = when (this) {
+    VisualizerMode.SPECTRUM_BARS -> VisualEffect.SpectrumBars(
+        barCount = barCount, sensitivity = sensitivity, glowIntensity = glowIntensity
+    )
+    VisualizerMode.CIRCULAR_SPECTRUM -> VisualEffect.CircularSpectrum(
+        barCount = barCount, sensitivity = sensitivity
+    )
+    VisualizerMode.WAVEFORM -> VisualEffect.NeonWave(glowIntensity = glowIntensity)
+    VisualizerMode.RADIAL_RINGS -> VisualEffect.RadialRings()
+    VisualizerMode.PARTICLE_BURST -> VisualEffect.ParticleBurst(particleCount = particleCount)
+    VisualizerMode.NEON_LIQUID_WAVE -> VisualEffect.NeonLiquidWave()
+    VisualizerMode.CYBER_GRID -> VisualEffect.CyberGrid()
+    VisualizerMode.VINYL_ORBIT,
+    VisualizerMode.GLITCH_SPECTRUM,
+    VisualizerMode.STARFIELD_DRIFT -> VisualEffect.SpectrumBars(
+        barCount = barCount, sensitivity = sensitivity, glowIntensity = glowIntensity
+    )
+}
+
+fun VisualizerPreset.toLayer(): VisualEffect =
+    mode.toLayer(barCount, particleCount, sensitivity, glowIntensity)

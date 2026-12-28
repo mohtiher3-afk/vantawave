@@ -236,7 +236,7 @@ fun SettingsDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "VantaWave is a native offline music visualizer & video creator for TikTok, Reels, and YouTube Shorts. Features real-time audio FFT analysis and MediaCodec MP4 export.",
+                    text = "VantaWave is a native offline music visualizer & video creator for TikTok, Reels, and YouTube Shorts, with layered effects, karaoke lyrics, and MediaCodec MP4 export. Preview animation is not audio-reactive yet.",
                     fontSize = 12.sp,
                     color = VantaTextMuted,
                     lineHeight = 16.sp

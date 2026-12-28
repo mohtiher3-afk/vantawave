@@ -43,6 +43,20 @@ class VideoExportManager(private val context: Context) {
     @Volatile
     private var isCancelled = false
 
+    /**
+     * Clear a finished/failed/cancelled result so reopening the export
+     * dialog starts from the config view (stage 1.4). A running export is
+     * left untouched so reopening mid-export still shows live progress.
+     */
+    fun resetProgressIfTerminal() {
+        val stage = _progress.value.stage
+        if (stage == ExportStage.COMPLETED || stage == ExportStage.FAILED ||
+            stage == ExportStage.CANCELLED
+        ) {
+            _progress.value = ExportProgress()
+        }
+    }
+
     fun cancelExport() {
         isCancelled = true
         _progress.value = _progress.value.copy(
