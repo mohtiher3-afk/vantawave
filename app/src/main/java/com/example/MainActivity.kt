@@ -84,7 +84,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         performanceReporter = PerformanceReporter(window)
-        performanceReporter.setTrackingEnabled(BuildConfig.DEBUG)
+        // Not BuildConfig.DEBUG: with AGP 9 built-in Kotlin the generated
+        // BuildConfig.java is not compiled into the APK, so referencing it
+        // crashed launch with NoClassDefFoundError. FLAG_DEBUGGABLE is the
+        // same signal at runtime.
+        val isDebuggable =
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        performanceReporter.setTrackingEnabled(isDebuggable)
         setContent {
             val activeAccent by viewModel.activeAccent.collectAsState()
             VantaWaveTheme(accent = activeAccent) {
