@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
@@ -46,12 +47,14 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -69,19 +72,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AudioTrack
-import com.example.data.VisualizerMode
+import com.example.data.toLayer
 import com.example.data.VisualizerPreset
 import com.example.ui.components.backdropBlur
 import com.example.ui.theme.VantaBackground
@@ -96,7 +102,14 @@ import com.example.ui.theme.VantaTextSecondary
 import com.example.ui.theme.VantaGlassSurface
 import com.example.ui.theme.VantaCardBorder
 
+import coil.compose.AsyncImage
+import com.example.visualizer.BackgroundType
 import com.example.visualizer.ParticleSimulation
+import com.example.visualizer.VisualEffect
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.visualizer.VisualizerDrawers
 import com.example.visualizer.VisualizerRenderConfig
 
@@ -112,8 +125,10 @@ fun VisualizerStudioScreen(
     onOpenExport: () -> Unit,
     onSaveProject: () -> Unit,
     onOpenLyricsEditor: () -> Unit = {},
-    onOpenModelManager: () -> Unit = {},
-    onGenerateLyrics: (song: String, artist: String, lang: String) -> Unit = { _, _, _ -> },
+    hasManualLyrics: Boolean = false,
+    isProjectDirty: Boolean = false,
+    onInsertTemplateLyrics: (song: String, artist: String, lang: String, replaceConfirmed: Boolean) -> Unit =
+        { _, _, _, _ -> },
     isSectionLoopEnabled: Boolean = false,
     loopStartMs: Long = 0L,
     loopEndMs: Long = 15000L,
@@ -132,12 +147,41 @@ fun VisualizerStudioScreen(
 
     val particleSim = remember { ParticleSimulation(renderConfig.particleCount) }
 
-    // Modern Android Photo Picker for zero-permission custom background image selection
+    // Photo Picker for the background photo. The picked image is copied into
+    // app storage so the saved design still renders after restart (the
+    // picker grant alone does not survive), and written to the single
+    // background field the preview and exporter actually read.
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        uri?.let {
-            onConfigChange(renderConfig.copy(customImageUri = it.toString()))
+        if (uri != null) {
+            scope.launch {
+                val copiedPath = withContext(Dispatchers.IO) {
+                    try {
+                        val dir = File(context.filesDir, "backgrounds").apply { mkdirs() }
+                        val dest = File(dir, "bg_${System.currentTimeMillis()}.img")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { output -> input.copyTo(output) }
+                        } ?: return@withContext null
+                        dest.absolutePath
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                // Fall back to the picker URI (renders this session) if the
+                // copy failed, rather than silently doing nothing.
+                val asset = copiedPath ?: uri.toString()
+                onConfigChange(
+                    renderConfig.copy(
+                        backgroundConfig = renderConfig.backgroundConfig.copy(
+                            type = BackgroundType.IMAGE,
+                            assetPath = asset
+                        )
+                    )
+                )
+            }
         }
     }
 
@@ -158,34 +202,16 @@ fun VisualizerStudioScreen(
             .background(renderConfig.backgroundColor)
             .testTag("visualizer_studio_screen")
     ) {
-    // Background Asset Layer (Image/Video/GIF)
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    // Background photo layer (rendered under the visualizer canvas)
+    if (renderConfig.backgroundConfig.type == BackgroundType.IMAGE &&
+        renderConfig.backgroundConfig.assetPath != null
     ) {
-        when (renderConfig.backgroundConfig.type) {
-            com.example.visualizer.BackgroundType.IMAGE, 
-            com.example.visualizer.BackgroundType.ANIMATED_IMAGE -> {
-                if (renderConfig.backgroundConfig.assetPath != null) {
-                    androidx.compose.foundation.Image(
-                        bitmap = // This would be the loaded bitmap
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        alpha = renderConfig.backgroundConfig.opacity
-                    )
-                }
-            }
-            com.example.visualizer.BackgroundType.VIDEO -> {
-                if (renderConfig.backgroundConfig.assetPath != null) {
-                    // Video rendering would typically happen via AndroidView(factory = { ExoPlayer... })
-                    // For this high-level implemention, we'll use a placeholder or the designated assetPath
-                }
-            }
-            com.example.visualizer.BackgroundType.COLOR -> {
-                Box(modifier = Modifier.fillMaxSize().background(renderConfig.backgroundColor))
-            }
-        }
+        AsyncImage(
+            model = renderConfig.backgroundConfig.assetPath,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
     }
 
     // Main Visualizer Canvas
@@ -206,7 +232,8 @@ fun VisualizerStudioScreen(
                 fftData = fftData,
                 waveformData = waveformPcm,
                 particles = particles,
-                timeSeconds = frameTimeSeconds
+                timeSeconds = frameTimeSeconds,
+                lyricsPositionMs = currentPositionMs
             )
         }
 
@@ -245,11 +272,11 @@ fun VisualizerStudioScreen(
             ) {
                 // Mode Indicator Badge
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = VantaGlassSurface,
                     modifier = Modifier
                         .backdropBlur(15f)
-                        .border(1.dp, VantaPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .border(1.dp, VantaPrimary.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -263,7 +290,7 @@ fun VisualizerStudioScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = renderConfig.mode.displayName,
+                            text = layerSummary(renderConfig.layers),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = VantaTextPrimary
@@ -274,11 +301,11 @@ fun VisualizerStudioScreen(
                 // Loop Active Glowing Badge
                 if (isSectionLoopEnabled) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = VantaPrimary.copy(alpha = 0.25f),
                         modifier = Modifier
                             .backdropBlur(15f)
-                            .border(1.dp, VantaSecondary, RoundedCornerShape(12.dp))
+                            .border(1.dp, VantaSecondary, RoundedCornerShape(18.dp))
                             .clickable { onToggleSectionLoop(false) }
                             .testTag("studio_loop_badge")
                     ) {
@@ -359,13 +386,13 @@ fun VisualizerStudioScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.BookmarkBorder,
-                        contentDescription = "Save Project",
+                        contentDescription = if (isProjectDirty) "Save Project (unsaved changes)" else "Save Project",
                         tint = VantaTextPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
-                // AI Lyrics Studio button
+                // Lyrics Studio button
                 IconButton(
                     onClick = onOpenLyricsEditor,
                     modifier = Modifier
@@ -376,7 +403,7 @@ fun VisualizerStudioScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "AI Lyrics Studio",
+                        contentDescription = "Lyrics Studio",
                         tint = VantaSecondary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -388,7 +415,7 @@ fun VisualizerStudioScreen(
                     modifier = Modifier
                         .height(40.dp)
                         .testTag("studio_export_button"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary)
                 ) {
                     Icon(
@@ -456,6 +483,11 @@ fun VisualizerStudioScreen(
 
                 // Layers Manager (Replacing Mode Selection Chips)
                 Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Preview animation — not audio-reactive yet",
+                    fontSize = 11.sp,
+                    color = VantaTextMuted
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -527,11 +559,11 @@ fun VisualizerStudioScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(32.dp))
                                 .border(
                                     1.dp,
                                     if (isSectionLoopEnabled) VantaPrimary else VantaCardBorder,
-                                    RoundedCornerShape(16.dp)
+                                    RoundedCornerShape(32.dp)
                                 ),
                             color = if (isSectionLoopEnabled) VantaGlassSurface else VantaSurfaceVariant.copy(alpha = 0.5f)
                         ) {
@@ -723,7 +755,7 @@ fun VisualizerStudioScreen(
                                         .clickable {
                                             onConfigChange(
                                                 renderConfig.copy(
-                                                    mode = p.mode,
+                                                    layers = listOf(p.toLayer()),
                                                     primaryColor = prim,
                                                     secondaryColor = sec,
                                                     backgroundColor = Color(android.graphics.Color.parseColor(p.backgroundColorHex)),
@@ -780,17 +812,17 @@ fun VisualizerStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                if (renderConfig.mode == VisualizerMode.PARTICLE_BURST) "Particle Count" else "Bar Count",
+                                if (renderConfig.layers.any { it is VisualEffect.ParticleBurst }) "Particle Count" else "Bar Count",
                                 fontSize = 13.sp,
                                 color = VantaTextSecondary
                             )
                             Text(
-                                if (renderConfig.mode == VisualizerMode.PARTICLE_BURST) "${renderConfig.particleCount}" else "${renderConfig.barCount}",
+                                if (renderConfig.layers.any { it is VisualEffect.ParticleBurst }) "${renderConfig.particleCount}" else "${renderConfig.barCount}",
                                 fontSize = 13.sp,
                                 color = VantaSecondary
                             )
                         }
-                        if (renderConfig.mode == VisualizerMode.PARTICLE_BURST) {
+                        if (renderConfig.layers.any { it is VisualEffect.ParticleBurst }) {
                             Slider(
                                 value = renderConfig.particleCount.toFloat(),
                                 onValueChange = {
@@ -891,7 +923,7 @@ fun VisualizerStudioScreen(
                         )
 
 
-                        // AI Synchronized Lyrics Toggle
+                        // Karaoke Lyrics Toggle
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -901,7 +933,7 @@ fun VisualizerStudioScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = VantaSecondary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("AI Synchronized Lyrics", fontSize = 13.sp, color = VantaTextPrimary)
+                                Text("Karaoke Lyrics", fontSize = 13.sp, color = VantaTextPrimary)
                             }
                             Switch(
                                 checked = renderConfig.showLyrics,
@@ -954,15 +986,7 @@ fun VisualizerStudioScreen(
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Generate AI", fontSize = 11.sp, color = Color.White)
-                                }
-                                Button(
-                                    onClick = onOpenModelManager,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceVariant)
-                                ) {
-                                    Text("AI Engine", fontSize = 11.sp, color = VantaTextPrimary)
+                                    Text("Template", fontSize = 11.sp, color = Color.White)
                                 }
                             }
                         }
@@ -971,8 +995,8 @@ fun VisualizerStudioScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, VantaCardBorder, RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(32.dp))
+                                .border(1.dp, VantaCardBorder, RoundedCornerShape(32.dp)),
                             color = VantaSurfaceVariant.copy(alpha = 0.5f)
                         ) {
                             Column(
@@ -987,8 +1011,7 @@ fun VisualizerStudioScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = if (renderConfig.backgroundConfig.type == com.example.visualizer.BackgroundType.VIDEO) 
-                                                Icons.Default.Videocam else Icons.Default.Image, 
+                                            imageVector = Icons.Default.Image,
                                             contentDescription = null, 
                                             tint = VantaSecondary, 
                                             modifier = Modifier.size(20.dp)
@@ -1006,8 +1029,8 @@ fun VisualizerStudioScreen(
                                             Icon(Icons.Default.Tune, contentDescription = "Change Type", tint = VantaPrimary, modifier = Modifier.size(18.dp))
                                         }
                                         DropdownMenu(expanded = showTypeMenu, onDismissRequest = { showTypeMenu = false }) {
-                                            com.example.visualizer.BackgroundType.values().forEach { type ->
-                                                androidx.compose.material3.DropdownMenuItem(
+                                            BackgroundType.entries.forEach { type ->
+                                                DropdownMenuItem(
                                                     text = { Text(type.displayName, fontSize = 12.sp) },
                                                     onClick = {
                                                         onConfigChange(renderConfig.copy(
@@ -1030,14 +1053,10 @@ fun VisualizerStudioScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Button(
-                                        onClick = { 
-                                            if (renderConfig.backgroundConfig.type == com.example.visualizer.BackgroundType.IMAGE) {
-                                                photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                            } else if (renderConfig.backgroundConfig.type == com.example.visualizer.BackgroundType.VIDEO) {
-                                                photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                                            } else {
-                                                photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                            }
+                                        onClick = {
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
                                         },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(8.dp),
@@ -1045,11 +1064,23 @@ fun VisualizerStudioScreen(
                                     ) {
                                         Icon(Icons.Default.Image, contentDescription = null, tint = VantaSecondary, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Pick Asset", fontSize = 11.sp, color = VantaSecondary)
+                                        Text("Pick Photo", fontSize = 11.sp, color = VantaSecondary)
                                     }
                                     
                                     if (renderConfig.backgroundConfig.assetPath != null) {
                                         Text("Loaded", fontSize = 11.sp, color = VantaSecondary, fontWeight = FontWeight.Bold)
+                                        TextButton(onClick = {
+                                            onConfigChange(
+                                                renderConfig.copy(
+                                                    backgroundConfig = renderConfig.backgroundConfig.copy(
+                                                        type = BackgroundType.COLOR,
+                                                        assetPath = null
+                                                    )
+                                                )
+                                            )
+                                        }) {
+                                            Text("Clear", fontSize = 11.sp, color = VantaTextMuted)
+                                        }
                                     }
                                 }
 
@@ -1073,8 +1104,8 @@ fun VisualizerStudioScreen(
                                             modifier = Modifier.clickable { showReactionMenu = true }
                                         )
                                         DropdownMenu(expanded = showReactionMenu, onDismissRequest = { showReactionMenu = false }) {
-                                            com.example.visualizer.ReactionType.values().forEach { rType ->
-                                                androidx.compose.material3.DropdownMenuItem(
+                                            com.example.visualizer.BackgroundConfig.ReactionType.entries.forEach { rType ->
+                                                DropdownMenuItem(
                                                     text = { Text(rType.displayName, fontSize = 12.sp) },
                                                     onClick = {
                                                         onConfigChange(renderConfig.copy(
@@ -1088,7 +1119,7 @@ fun VisualizerStudioScreen(
                                     }
                                 }
                                 
-                                if (renderConfig.backgroundConfig.reactionType != com.example.visualizer.ReactionType.NONE) {
+                                if (renderConfig.backgroundConfig.reactionType != com.example.visualizer.BackgroundConfig.ReactionType.NONE) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1115,7 +1146,7 @@ fun VisualizerStudioScreen(
                     }
                 }
             }
-        // Lyric Generation Dialog
+        // Starter template dialog — labelled honestly, never as AI/transcription
         if (showLyricGenDialog) {
             var songName by remember { mutableStateOf(currentTrack?.title ?: "") }
             var artistName by remember { mutableStateOf(currentTrack?.artist ?: "") }
@@ -1123,29 +1154,45 @@ fun VisualizerStudioScreen(
 
             AlertDialog(
                 onDismissRequest = { showLyricGenDialog = false },
-                title = { Text(\"Generate AI Lyrics\", color = VantaTextPrimary) },
+                title = { Text("Insert Starter Template", color = VantaTextPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Placeholder lines with estimated timing that you edit " +
+                                "to match the song. This is not transcription.",
+                            fontSize = 12.sp,
+                            color = VantaTextSecondary
+                        )
+                        if (hasManualLyrics) {
+                            Text(
+                                text = "Warning: this replaces lyrics you edited by hand.",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VantaSecondary
+                            )
+                        }
                         OutlinedTextField(
                             value = songName,
                             onValueChange = { songName = it },
-                            label = { Text(\"Song Name\") },
+                            label = { Text("Song Name") },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = TextFieldDefaults.outlinedTextFieldColors(
+                            colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = VantaPrimary,
                                 unfocusedBorderColor = VantaTextMuted,
-                                textColor = VantaTextPrimary
+                                focusedTextColor = VantaTextPrimary,
+                                unfocusedTextColor = VantaTextPrimary
                             )
                         )
                         OutlinedTextField(
                             value = artistName,
                             onValueChange = { artistName = it },
-                            label = { Text(\"Artist\") },
+                            label = { Text("Artist") },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = TextFieldDefaults.outlinedTextFieldColors(
+                            colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = VantaPrimary,
                                 unfocusedBorderColor = VantaTextMuted,
-                                textColor = VantaTextPrimary
+                                focusedTextColor = VantaTextPrimary,
+                                unfocusedTextColor = VantaTextPrimary
                             )
                         )
                         Row(
@@ -1153,14 +1200,14 @@ fun VisualizerStudioScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             FilterChip(
-                                selected = selectedLang == \"English\",
-                                onClick = { selectedLang = \"English\" },
-                                label = { Text(\"English\") }
+                                selected = selectedLang == "English",
+                                onClick = { selectedLang = "English" },
+                                label = { Text("English") }
                             )
                             FilterChip(
-                                selected = selectedLang == \"Arabic\",
-                                onClick = { selectedLang = \"Arabic\" },
-                                label = { Text(\"العربية\") }
+                                selected = selectedLang == "Arabic",
+                                onClick = { selectedLang = "Arabic" },
+                                label = { Text("العربية") }
                             )
                         }
                     }
@@ -1168,22 +1215,28 @@ fun VisualizerStudioScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            onGenerateLyrics(songName, artistName, selectedLang)
+                            // The warning above is the confirmation when manual
+                            // edits exist; the ViewModel re-checks this flag.
+                            onInsertTemplateLyrics(songName, artistName, selectedLang, true)
                             showLyricGenDialog = false
                         }
                     ) {
-                        Text(\"Generate\", color = VantaSecondary)
+                        Text(
+                            if (hasManualLyrics) "Replace with Template" else "Insert Template",
+                            color = VantaSecondary
+                        )
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showLyricGenDialog = false }) {
-                        Text(\"Cancel\", color = VantaTextSecondary)
+                        Text("Cancel", color = VantaTextSecondary)
                     }
                 },
                 containerColor = VantaSurfaceElevated,
-                titleColor = VantaTextPrimary
+                titleContentColor = VantaTextPrimary
             )
         }
+    }
     }
 }
 
@@ -1195,3 +1248,9 @@ private fun formatStudioTime(ms: Long): String {
     return "%02d:%02d.%d".format(minutes, seconds, tenths)
 }
 
+
+private fun layerSummary(layers: List<VisualEffect>): String = when {
+    layers.isEmpty() -> "No layers"
+    layers.size == 1 -> layers.first().name
+    else -> "${layers.first().name} +${layers.size - 1}"
+}

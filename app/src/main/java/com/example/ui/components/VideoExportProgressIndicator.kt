@@ -220,10 +220,10 @@ fun VideoExportProgressIndicator(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(VantaGlassSurface)
                 .backdropBlur(10f)
-                .border(1.dp, VantaCardBorder, RoundedCornerShape(16.dp))
+                .border(1.dp, VantaCardBorder, RoundedCornerShape(32.dp))
                 .padding(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,7 +332,7 @@ fun VideoExportProgressIndicator(
             border = ButtonDefaults.outlinedButtonBorder.copy(
                 brush = Brush.horizontalGradient(listOf(VantaTertiary.copy(alpha = 0.5f), VantaTertiary))
             ),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier.testTag("export_cancel_button")
         ) {
             Icon(

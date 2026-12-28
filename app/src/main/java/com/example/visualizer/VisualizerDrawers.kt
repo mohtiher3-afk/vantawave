@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import com.example.data.VisualizerMode
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -22,18 +22,21 @@ object VisualizerDrawers {
         fftData: FloatArray,
         waveformData: FloatArray,
         particles: List<Particle>,
-        timeSeconds: Float
+        timeSeconds: Float,
+        // Playback position for karaoke. Defaults to frame time for export,
+        // where the frame timeline IS the song position.
+        lyricsPositionMs: Long = (timeSeconds * 1000f).toLong()
     ) {
         val width = scope.size.width
         val height = scope.size.height
 
         // 1. دمج لون المزاج (Mood Color) مع الألوان الأساسية إذا وجد
         val activePrimary = if (config.currentMoodColor != null) {
-            config.primaryColor.lerp(config.currentMoodColor!!, 0.6f)
+            lerp(config.primaryColor, config.currentMoodColor!!, 0.6f)
         } else config.primaryColor
 
         val activeSecondary = if (config.currentMoodColor != null) {
-            config.secondaryColor.lerp(config.currentMoodColor!!, 0.4f)
+            lerp(config.secondaryColor, config.currentMoodColor!!, 0.4f)
         } else config.secondaryColor
 
         // نسخة من التكوين تستخدم الألوان النشطة بدلاً من الأساسية لضمان تناسق كل الطبقات
@@ -100,7 +103,7 @@ object VisualizerDrawers {
             com.example.effects.KaraokeLyricsRenderer.drawKaraokeCanvas(
                 canvas = nativeCanvas,
                 segments = activeConfig.lyricsSegments,
-                currentPositionMs = (timeSeconds * 1000f).toLong(),
+                currentPositionMs = lyricsPositionMs,
                 width = width,
                 height = height,
                 style = activeConfig.karaokeStyle,
@@ -135,17 +138,18 @@ object VisualizerDrawers {
     private fun drawSpectrumBarsLayer(
         scope: DrawScope,
         config: VisualizerRenderConfig,
+        layer: VisualEffect.SpectrumBars,
         fftData: FloatArray
     ) {
         val width = scope.size.width
         val height = scope.size.height
-        val barCount = config.barCount.coerceIn(16, 96)
+        val barCount = layer.barCount.coerceIn(16, 96)
         val spacing = (width * 0.05f) / barCount
         val totalSpacing = spacing * (barCount + 1)
         val barWidth = ((width - totalSpacing) / barCount).coerceAtLeast(3f)
 
         val centerY = height * 0.65f
-        val maxBarHeight = height * 0.45f * config.sensitivity
+        val maxBarHeight = height * 0.45f * config.sensitivity * layer.sensitivity
 
         val gradient = Brush.verticalGradient(
             colors = listOf(
@@ -159,16 +163,16 @@ object VisualizerDrawers {
 
         for (i in 0 until barCount) {
             val fftIdx = (i.toFloat() / barCount * fftData.size).toInt().coerceIn(0, fftData.size - 1)
-            val magnitude = (fftData[fftIdx] * config.sensitivity).coerceIn(0.02f, 1.2f)
+            val magnitude = (fftData[fftIdx] * config.sensitivity * layer.sensitivity).coerceIn(0.02f, 1.2f)
             val barHeight = (magnitude * maxBarHeight).coerceAtLeast(6f)
 
             val x = spacing + i * (barWidth + spacing)
             val top = centerY - barHeight
 
             // Draw glowing halo behind bar
-            if (config.glowIntensity > 0.3f) {
+            if (layer.glowIntensity > 0.3f) {
                 scope.drawRoundRect(
-                    color = config.primaryColor.copy(alpha = 0.25f * config.glowIntensity),
+                    color = config.primaryColor.copy(alpha = 0.25f * layer.glowIntensity),
                     topLeft = Offset(x - 2f, top - 2f),
                     size = Size(barWidth + 4f, barHeight + 4f),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f, barWidth / 2f)
@@ -198,13 +202,14 @@ object VisualizerDrawers {
     private fun drawCircularSpectrumLayer(
         scope: DrawScope,
         config: VisualizerRenderConfig,
+        layer: VisualEffect.CircularSpectrum,
         fftData: FloatArray,
         timeSeconds: Float
     ) {
         val center = Offset(scope.size.width / 2f, scope.size.height / 2f)
         val minDim = minOf(scope.size.width, scope.size.height)
         val baseRadius = minDim * 0.22f
-        val maxBarLength = minDim * 0.24f * config.sensitivity
+        val maxBarLength = minDim * 0.24f * config.sensitivity * layer.sensitivity
 
         // Bass energy drives center circle pulse
         val bassEnergy = if (fftData.isNotEmpty()) {
@@ -212,7 +217,7 @@ object VisualizerDrawers {
         } else 0f
 
         val pulsedRadius = baseRadius + bassEnergy * (minDim * 0.05f)
-        val barCount = config.barCount.coerceIn(24, 96)
+        val barCount = layer.barCount.coerceIn(24, 96)
 
         // Draw glowing inner core
         val innerGlowBrush = Brush.radialGradient(
@@ -242,7 +247,7 @@ object VisualizerDrawers {
             // Mirror FFT across circle
             val normalizedIdx = if (i < barCount / 2) i else (barCount - 1 - i)
             val fftIdx = (normalizedIdx.toFloat() / (barCount / 2f) * fftData.size).toInt().coerceIn(0, fftData.size - 1)
-            val magnitude = (fftData[fftIdx] * config.sensitivity).coerceIn(0.04f, 1.4f)
+            val magnitude = (fftData[fftIdx] * config.sensitivity * layer.sensitivity).coerceIn(0.04f, 1.4f)
             val barLength = magnitude * maxBarLength
 
             val startX = (center.x + pulsedRadius * cos(angle)).toFloat()
@@ -277,13 +282,14 @@ object VisualizerDrawers {
     private fun drawNeonWaveLayer(
         scope: DrawScope,
         config: VisualizerRenderConfig,
+        layer: VisualEffect.NeonWave,
         waveformData: FloatArray,
         timeSeconds: Float
     ) {
         val width = scope.size.width
         val height = scope.size.height
         val centerY = height * 0.5f
-        val maxAmplitude = height * 0.25f * config.sensitivity
+        val maxAmplitude = height * 0.25f * config.sensitivity * layer.amplitude
 
         if (waveformData.isEmpty()) return
 
@@ -328,14 +334,14 @@ object VisualizerDrawers {
         // Neon Glow pass 1 (broad)
         scope.drawPath(
             path = glowPath,
-            color = config.primaryColor.copy(alpha = 0.2f * config.glowIntensity),
+            color = config.primaryColor.copy(alpha = 0.2f * layer.glowIntensity),
             style = Stroke(width = 16f, cap = StrokeCap.Round)
         )
 
         // Neon Glow pass 2 (medium)
         scope.drawPath(
             path = glowPath,
-            color = config.secondaryColor.copy(alpha = 0.45f * config.glowIntensity),
+            color = config.secondaryColor.copy(alpha = 0.45f * layer.glowIntensity),
             style = Stroke(width = 8f, cap = StrokeCap.Round)
         )
 
@@ -351,6 +357,7 @@ object VisualizerDrawers {
     private fun drawRadialRingsLayer(
         scope: DrawScope,
         config: VisualizerRenderConfig,
+        layer: VisualEffect.RadialRings,
         fftData: FloatArray,
         timeSeconds: Float
     ) {
@@ -361,7 +368,7 @@ object VisualizerDrawers {
             (fftData.take(5).average().toFloat() * config.sensitivity).coerceIn(0f, 1.8f)
         } else 0.5f
 
-        val ringCount = 6
+        val ringCount = layer.ringCount.coerceIn(1, 24)
         for (i in 0 until ringCount) {
             val progress = ((timeSeconds * 0.5f + i.toFloat() / ringCount) % 1.0f)
             val currentRadius = progress * maxRadius * (1f + bassEnergy * 0.2f)
@@ -397,6 +404,7 @@ object VisualizerDrawers {
     private fun drawParticleBurstLayer(
         scope: DrawScope,
         config: VisualizerRenderConfig,
+        layer: VisualEffect.ParticleBurst,
         fftData: FloatArray,
         particles: List<Particle>
     ) {
@@ -423,6 +431,7 @@ object VisualizerDrawers {
                 center = Offset(p.x, p.y)
             )
         }
+    }
 
     private fun drawCyberGridLayer(scope: DrawScope, config: VisualizerRenderConfig, layer: VisualEffect.CyberGrid, fftData: FloatArray, timeSeconds: Float) {
         val width = scope.size.width
@@ -433,18 +442,22 @@ object VisualizerDrawers {
         val bass = if (fftData.isNotEmpty()) (fftData.take(5).average().toFloat() * 100f) else 0f
 
         val gridPath = Path()
-        for (x in -width..width step 100) {
+        var x = -width
+        while (x <= width) {
             val startX = centerX + x
             val endX = centerX + x * 2f
             gridPath.moveTo(startX, height)
             gridPath.lineTo(endX, horizonY)
+            x += 100f
         }
-        for (y in 0..height step 50) {
+        var y = 0f
+        while (y <= height) {
             val currentY = horizonY + (y * 0.5f) + offset
             if (currentY < height) {
                 gridPath.moveTo(0f, currentY)
                 gridPath.lineTo(width, currentY)
             }
+            y += 50f
         }
         scope.drawPath(path = gridPath, color = config.primaryColor.copy(alpha = 0.4f + bass * 0.001f), style = Stroke(width = 2f))
     }
@@ -481,9 +494,9 @@ object VisualizerDrawers {
 
         when (bg.type) {
             BackgroundType.COLOR -> drawReactiveColor(scope, config, bass)
-            BackgroundType.IMAGE -> drawReactiveImage(scope, config, bass)
-            BackgroundType.VIDEO -> drawReactiveVideo(scope, config, bass)
-            BackgroundType.ANIMATED_IMAGE -> drawReactiveAnimatedImage(scope, config, bass)
+            // The photo itself is rendered by Coil beneath this canvas; only a
+            // translucent scrim goes here so layers stay readable over it.
+            BackgroundType.IMAGE -> drawReactiveImageScrim(scope, config, bass)
         }
     }
 
@@ -497,37 +510,22 @@ object VisualizerDrawers {
         scope.drawRect(color = color)
     }
 
-    private fun drawReactiveImage(scope: DrawScope, config: VisualizerRenderConfig, bass: Float) {
+    private fun drawReactiveImageScrim(scope: DrawScope, config: VisualizerRenderConfig, bass: Float) {
         val bg = config.backgroundConfig
-        val reaction = bg.reactionType
-        val strength = bg.reactionStrength
-
-        if (reaction == BackgroundConfig.ReactionType.SCALE) {
-            val scale = 1.0f + (bass * 0.05f * strength)
-            scope.drawRect(
-                color = config.backgroundColor, 
-                alpha = bg.opacity
-            )
-        } else if (reaction == BackgroundConfig.ReactionType.BRIGHTNESS) {
-            val brightness = 1.0f + (bass * 0.2f * strength)
-            scope.drawRect(
-                color = config.backgroundColor.copy(alpha = bg.opacity), 
-            )
-        } else {
-            scope.drawRect(color = config.backgroundColor, alpha = bg.opacity)
+        if (bg.assetPath == null) {
+            // Photo type selected but nothing picked yet: plain background.
+            scope.drawRect(color = config.backgroundColor)
+            return
         }
-    }
-
-    private fun drawReactiveVideo(scope: DrawScope, config: VisualizerRenderConfig, bass: Float) {
-        val glowAlpha = (bass * 0.2f * config.backgroundConfig.reactionStrength).coerceIn(0f, 0.5f)
-        scope.drawRect(
-            color = config.primaryColor.copy(alpha = glowAlpha),
-            blendMode = androidx.compose.ui.graphics.BlendMode.Screen
-        )
-    }
-
-    private fun drawReactiveAnimatedImage(scope: DrawScope, config: VisualizerRenderConfig, bass: Float) {
-        val pulse = 1.0f + (bass * 0.03f * config.backgroundConfig.reactionStrength)
-        scope.drawRect(color = config.backgroundColor, alpha = config.backgroundConfig.opacity)
+        val baseAlpha = (1f - bg.opacity).coerceIn(0f, 1f)
+        val reactionAlpha = when (bg.reactionType) {
+            BackgroundConfig.ReactionType.BRIGHTNESS ->
+                (bass * 0.15f * bg.reactionStrength).coerceIn(0f, 0.4f)
+            else -> 0f
+        }
+        val alpha = (baseAlpha + reactionAlpha).coerceIn(0f, 1f)
+        if (alpha > 0f) {
+            scope.drawRect(color = config.backgroundColor.copy(alpha = alpha))
+        }
     }
 }

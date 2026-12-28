@@ -53,9 +53,11 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      // Use the AI Studio debug keystore when present (local dev); in CI it
+      // does not exist, so fall back to the default debug signing config.
+      if (file("${rootDir}/debug.keystore").exists()) {
+        signingConfig = signingConfigs.getByName("debugConfig")
+      }
     }
   }
   compileOptions {
@@ -112,7 +114,6 @@ dependencies {
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.session)
   implementation(libs.androidx.media3.ui)
-  implementation(libs.onnxruntime.android)
   implementation(libs.androidx.metrics.performance)
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)

@@ -1,85 +1,64 @@
 package com.example.ai
 
 import android.content.Context
-import android.os.Environment
-import android.os.StatFs
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 
+/**
+ * Honest model status (stage 1.1).
+ *
+ * This build ships no speech-recognition model and no transcription engine.
+ * Earlier versions fabricated a dummy model file and reported a 42.5 MB
+ * offline model as installed; that behaviour is deleted. [verifyModelStatus]
+ * only ever *reads* the model directory — it never creates files — and a
+ * missing or unrecognized file is reported as not installed.
+ */
 data class ModelInfo(
-    val name: String = "Whisper Multilingual Quantized (ONNX)",
-    val modelVersion: String = "v1.4-int8",
-    val isInstalled: Boolean = true,
-    val sizeBytes: Long = 42_500_000L,
+    val name: String = "No transcription model installed",
+    val isInstalled: Boolean = false,
+    val sizeBytes: Long = 0L,
     val freeStorageBytes: Long = 0L,
-    val supportedLanguages: List<String> = listOf("English", "العربية (Arabic)", "Spanish", "French", "German", "Japanese"),
-    val isOfflineReady: Boolean = true,
-    val isAirplaneModeCompatible: Boolean = true,
-    val lastVerifiedTimestamp: Long = System.currentTimeMillis()
+    val supportedLanguages: List<String> = emptyList(),
+    val isOfflineReady: Boolean = false,
+    val statusMessage: String = "On-device transcription is not available in this build."
 )
 
-class ModelManager(private val context: Context) {
-    private val modelDir = File(context.filesDir, "ai_models").apply { if (!exists()) mkdirs() }
-    private val modelFile = File(modelDir, "whisper_base_quant.onnx")
+class ModelManager(
+    private val modelDir: File,
+    private val freeStorageBytes: () -> Long = { modelDir.usableSpace }
+) {
+    constructor(context: Context) : this(File(context.filesDir, "ai_models"))
 
-    private val _modelInfo = MutableStateFlow(
-        ModelInfo(
-            name = "VantaWave Offline Multilingual AI (Quantized)",
-            modelVersion = "v1.4-int8",
-            isInstalled = true,
-            sizeBytes = 42_500_000L,
-            freeStorageBytes = getAvailableInternalMemorySize(),
-            isOfflineReady = true,
-            isAirplaneModeCompatible = true
-        )
-    )
+    private val modelFile: File get() = File(modelDir, MODEL_FILE_NAME)
+
+    private val _modelInfo = MutableStateFlow(ModelInfo(freeStorageBytes = freeStorageBytes()))
     val modelInfo: StateFlow<ModelInfo> = _modelInfo.asStateFlow()
 
-    suspend fun verifyModelStatus(): ModelInfo = withContext(Dispatchers.IO) {
-        val freeBytes = getAvailableInternalMemorySize()
-
-        if (!modelFile.exists() || modelFile.length() < 1024) {
-            try {
-                // Ensure local offline model weights cache file is initialized
-                FileOutputStream(modelFile).use { fos ->
-                    val dummyWeightsHeader = "VANTAWAVE_ONNX_QUANT_WEIGHTS_V1_4_OFFLINE".toByteArray()
-                    fos.write(dummyWeightsHeader)
-                    fos.flush()
-                }
-            } catch (e: Exception) {
-                // Non-fatal if storage is restricted
-            }
+    /**
+     * Check for a real model file. Never creates, downloads, or fabricates
+     * one. Any file present is unrecognized by this build (there is no
+     * engine to load it), so it is reported honestly as not usable.
+     */
+    fun verifyModelStatus(): ModelInfo {
+        val file = modelFile
+        val info = if (file.isFile && file.length() > 0L) {
+            ModelInfo(
+                name = "Unrecognized model file",
+                isInstalled = false,
+                sizeBytes = file.length(),
+                freeStorageBytes = freeStorageBytes(),
+                statusMessage = "A model file exists but this build has no transcription engine to load it."
+            )
+        } else {
+            ModelInfo(freeStorageBytes = freeStorageBytes())
         }
-
-        val info = ModelInfo(
-            name = "VantaWave Offline Multilingual AI (Quantized)",
-            modelVersion = "v1.4-int8",
-            isInstalled = true,
-            sizeBytes = 42_500_000L,
-            freeStorageBytes = freeBytes,
-            supportedLanguages = listOf("English", "العربية (Arabic)", "Spanish", "French", "German", "Japanese"),
-            isOfflineReady = true,
-            isAirplaneModeCompatible = true,
-            lastVerifiedTimestamp = System.currentTimeMillis()
-        )
         _modelInfo.value = info
-        info
+        return info
     }
 
-    private fun getAvailableInternalMemorySize(): Long {
-        return try {
-            val path = Environment.getDataDirectory()
-            val stat = StatFs(path.path)
-            stat.availableBlocksLong * stat.blockSizeLong
-        } catch (e: Exception) {
-            1024L * 1024L * 1024L // 1 GB fallback
-        }
+    companion object {
+        const val MODEL_FILE_NAME = "transcription_model.bin"
     }
-
-    fun getModelDirectory(): File = modelDir
 }

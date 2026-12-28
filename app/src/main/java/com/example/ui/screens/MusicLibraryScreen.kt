@@ -234,7 +234,7 @@ fun MusicLibraryScreen(
                         .fillMaxWidth()
                         .padding(vertical = 8.dp)
                         .testTag("create_playlist_button"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = VantaSurfaceElevated)
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = VantaSecondary)
@@ -263,7 +263,7 @@ fun MusicLibraryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
+                                    .clip(RoundedCornerShape(18.dp)),
                                 color = VantaSurface
                             ) {
                                 Row(
@@ -339,7 +339,7 @@ fun MusicLibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable { onTrackSelect(track, filteredTracks) }
                                 .testTag("track_row_${track.id}"),
                             color = if (isCurrent) VantaSurfaceElevated else VantaSurface

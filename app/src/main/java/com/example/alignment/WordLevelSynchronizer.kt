@@ -1,144 +1,129 @@
 package com.example.alignment
 
-import com.example.audio.AudioAnalysisResult
 import com.example.transcription.LanguageDetector
 import com.example.transcription.LyricsSegment
+import com.example.transcription.LyricsSource
 import com.example.transcription.WordTimestamp
-import kotlin.math.max
 
 /**
- * Word-level audio synchronization engine.
- * Maps recognized lyric words to precise millisecond timestamps by combining
- * vocal energy envelopes, syllable weighting, and transient speech cues.
+ * Proportional word timing for manually entered or template lyrics.
+ *
+ * This is estimation, not measurement: words are spread across a segment by
+ * relative length. It makes no claim about where a word was actually sung,
+ * produces no confidence values, and marks segments as estimated timing.
+ *
+ * Invariants guaranteed for every result:
+ * - words are sorted, non-overlapping, and inside their segment;
+ * - segments are sorted, non-overlapping, and inside the track duration;
+ * - zero/short durations never throw and never invent time beyond the track.
  */
 object WordLevelSynchronizer {
 
-    /**
-     * Synchronizes a text line across a detected vocal segment using intelligent
-     * phoneme/syllable duration weighting and local audio transient alignments.
-     */
     fun synchronizeWords(
         rawText: String,
         startTimeMs: Long,
-        endTimeMs: Long,
-        audioAnalysis: AudioAnalysisResult? = null,
-        overallConfidence: Float = 0.95f
+        endTimeMs: Long
     ): List<WordTimestamp> {
         val words = rawText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return emptyList()
+        if (words.isEmpty() || endTimeMs <= startTimeMs) return emptyList()
 
-        val totalDurationMs = (endTimeMs - startTimeMs).coerceAtLeast(300L)
-
-        // 1. Calculate relative weight based on character count and vowels/syllables
-        val weights = words.map { word ->
-            computeWordWeight(word)
-        }
+        val weights = words.map { computeWordWeight(it) }
         val totalWeight = weights.sum().coerceAtLeast(1.0)
+        val span = endTimeMs - startTimeMs
 
-        // 2. Initial word boundary partition based on phonetic weights
-        val wordTimestamps = mutableListOf<WordTimestamp>()
-        var currentStart = startTimeMs
-
+        val result = ArrayList<WordTimestamp>(words.size)
+        var cumulative = 0.0
         for (i in words.indices) {
-            val word = words[i]
-            val durationForWord = ((weights[i] / totalWeight) * totalDurationMs).toLong()
-            var currentEnd = (currentStart + durationForWord).coerceAtMost(endTimeMs)
-
-            if (i == words.size - 1) {
-                currentEnd = endTimeMs
+            val wordStart = startTimeMs + (span * (cumulative / totalWeight)).toLong()
+            cumulative += weights[i]
+            val wordEnd = if (i == words.lastIndex) {
+                endTimeMs
+            } else {
+                startTimeMs + (span * (cumulative / totalWeight)).toLong()
             }
-
-            // 3. Audio transient refinement: Nudge to nearby onset transient if within +/- 60ms
-            if (audioAnalysis != null && audioAnalysis.transientBeatsMs.isNotEmpty()) {
-                val nearestTransient = audioAnalysis.transientBeatsMs.minByOrNull {
-                    kotlin.math.abs(it - currentStart)
-                }
-                if (nearestTransient != null && kotlin.math.abs(nearestTransient - currentStart) <= 60) {
-                    currentStart = nearestTransient
-                }
-            }
-
-            val confidence = calculateWordConfidence(word, overallConfidence)
-
-            wordTimestamps.add(
-                WordTimestamp(
-                    word = word,
-                    startTimeMs = currentStart,
-                    endTimeMs = max(currentStart + 120L, currentEnd),
-                    confidence = confidence
-                )
-            )
-            currentStart = currentEnd
+            // Boundaries are monotonic by construction; clamp defensively so a
+            // word can never escape the segment or overlap its neighbour.
+            val safeStart = wordStart.coerceIn(startTimeMs, endTimeMs)
+            val safeEnd = wordEnd.coerceIn(safeStart, endTimeMs)
+            result.add(WordTimestamp(word = words[i], startTimeMs = safeStart, endTimeMs = safeEnd))
         }
-
-        return wordTimestamps
+        return result
     }
 
-    /**
-     * Estimates proportional duration weight based on word length and language.
-     * Arabic vocalization and elongated syllables are accounted for.
-     */
     private fun computeWordWeight(word: String): Double {
         val clean = word.filter { it.isLetterOrDigit() }
         if (clean.isEmpty()) return 1.0
-
-        val isArabic = LanguageDetector.isRtl(word)
-        return if (isArabic) {
-            // Arabic words often have joined consonants and diacritics
+        return if (LanguageDetector.isRtl(word)) {
             clean.length * 1.3
         } else {
-            // English: Vowel count + length
             val vowels = clean.count { it.lowercaseChar() in "aeiouy" }
             clean.length * 1.0 + vowels * 0.4
         }
     }
 
-    private fun calculateWordConfidence(word: String, baseConfidence: Float): Float {
-        val length = word.length
-        return when {
-            length <= 2 -> (baseConfidence * 0.88f).coerceIn(0.6f, 1.0f)
-            length > 7 -> (baseConfidence * 0.98f).coerceIn(0.7f, 1.0f)
-            else -> baseConfidence
-        }
-    }
-
     /**
-     * Nudges the timing of a segment and proportionally offsets all child words.
+     * Move a segment by [deltaMs], preserving its length and clamping safely
+     * at both track ends. Never throws, including for zero/short durations.
      */
     fun nudgeSegment(segment: LyricsSegment, deltaMs: Long, trackDurationMs: Long): LyricsSegment {
-        val newStart = (segment.startTimeMs + deltaMs).coerceIn(0L, trackDurationMs)
-        val newEnd = (segment.endTimeMs + deltaMs).coerceIn(newStart + 200L, trackDurationMs)
-
+        if (trackDurationMs <= 0L) return segment
+        val length = (segment.endTimeMs - segment.startTimeMs).coerceIn(0L, trackDurationMs)
+        val maxStart = trackDurationMs - length
+        val newStart = (segment.startTimeMs + deltaMs).coerceIn(0L, maxStart)
+        val newEnd = newStart + length
+        val shift = newStart - segment.startTimeMs
         val updatedWords = segment.words.map { w ->
-            w.copy(
-                startTimeMs = (w.startTimeMs + deltaMs).coerceIn(newStart, newEnd),
-                endTimeMs = (w.endTimeMs + deltaMs).coerceIn(newStart, newEnd)
-            )
+            val ws = (w.startTimeMs + shift).coerceIn(newStart, newEnd)
+            val we = (w.endTimeMs + shift).coerceIn(ws, newEnd)
+            w.copy(startTimeMs = ws, endTimeMs = we)
         }
-
         return segment.copy(
             startTimeMs = newStart,
             endTimeMs = newEnd,
-            words = updatedWords
+            words = updatedWords,
+            source = LyricsSource.USER_EDITED
+        )
+    }
+
+    /** Re-spread word timing after the user edits a line's text. */
+    fun resyncWithNewText(segment: LyricsSegment, newText: String): LyricsSegment {
+        return segment.copy(
+            text = newText,
+            isRtl = LanguageDetector.isRtl(newText),
+            words = synchronizeWords(newText, segment.startTimeMs, segment.endTimeMs),
+            confidence = null,
+            source = LyricsSource.USER_EDITED,
+            timingEstimated = true
         )
     }
 
     /**
-     * Resynchronizes word timestamps when user modifies the line text.
+     * Enforce the alignment invariants on a segment list: clamp inside the
+     * track, sort, trim overlaps, drop empty spans, reindex, and keep words
+     * inside their (possibly trimmed) segment.
      */
-    fun resyncWithNewText(segment: LyricsSegment, newText: String): LyricsSegment {
-        val isRtl = LanguageDetector.isRtl(newText)
-        val newWords = synchronizeWords(
-            rawText = newText,
-            startTimeMs = segment.startTimeMs,
-            endTimeMs = segment.endTimeMs,
-            overallConfidence = 1.0f // User edited text has full confidence
-        )
-        return segment.copy(
-            text = newText,
-            isRtl = isRtl,
-            words = newWords,
-            confidence = 1.0f
-        )
+    fun normalizeSegments(segments: List<LyricsSegment>, trackDurationMs: Long): List<LyricsSegment> {
+        if (segments.isEmpty()) return emptyList()
+        val duration = trackDurationMs.coerceAtLeast(0L)
+        val clamped = segments.mapNotNull { seg ->
+            if (duration == 0L) return@mapNotNull null
+            val start = seg.startTimeMs.coerceIn(0L, duration)
+            val end = seg.endTimeMs.coerceIn(start, duration)
+            if (end <= start) null else seg.copy(startTimeMs = start, endTimeMs = end)
+        }.sortedWith(compareBy({ it.startTimeMs }, { it.endTimeMs }))
+
+        val result = mutableListOf<LyricsSegment>()
+        for (seg in clamped) {
+            val prevEnd = result.lastOrNull()?.endTimeMs ?: 0L
+            val start = maxOf(seg.startTimeMs, prevEnd)
+            if (seg.endTimeMs <= start) continue // fully overlapped by previous
+            val words = seg.words.mapNotNull { w ->
+                val ws = w.startTimeMs.coerceIn(start, seg.endTimeMs)
+                val we = w.endTimeMs.coerceIn(ws, seg.endTimeMs)
+                if (we < ws) null else w.copy(startTimeMs = ws, endTimeMs = we)
+            }.sortedBy { it.startTimeMs }
+            result.add(seg.copy(startTimeMs = start, words = words))
+        }
+        return result.mapIndexed { idx, seg -> seg.copy(lineIndex = idx) }
     }
 }

@@ -4,24 +4,34 @@ import androidx.compose.ui.graphics.Color
 import com.example.transcription.KaraokeStyle
 import com.example.transcription.LyricsSegment
 
-// نوع الخلفية المدعومة
-enum class BackgroundType {
-    COLOR, IMAGE, VIDEO, ANIMATED_IMAGE
+/**
+ * Supported background kinds. VIDEO / ANIMATED_IMAGE were removed in stage 1:
+ * they were selectable in the UI but never rendered. Old saved configs that
+ * name them decode tolerantly (see RenderConfigCodec).
+ */
+enum class BackgroundType(val displayName: String) {
+    COLOR("Color"),
+    IMAGE("Photo")
 }
 
 // إعدادات الخلفية وتفاعلها مع الصوت
 data class BackgroundConfig(
     val type: BackgroundType = BackgroundType.COLOR,
+    /**
+     * The single background-photo field: a file path inside app storage
+     * (picked photos are copied there) or a content URI string from older
+     * saves. There is no second field to disagree with this one.
+     */
     val assetPath: String? = null,
-    val reactionStrength: Float = 0.5f, // مدى قوة التأثر بالبيس (0.0 to 1.0)
+    val reactionStrength: Float = 0.5f,
     val reactionType: ReactionType = ReactionType.SCALE,
     val opacity: Float = 1.0f
 ) {
-    enum class ReactionType {
-        SCALE, // تضخم وتتقلص مع البيس
-        BRIGHTNESS, // تزداد إضاءتها مع البيس
-        SATURATION, // تزداد تشبع ألوانها مع البيس
-        NONE // ثابتة
+    enum class ReactionType(val displayName: String) {
+        SCALE("Scale"),
+        BRIGHTNESS("Brightness"),
+        SATURATION("Saturation"),
+        NONE("None")
     }
 }
 
@@ -81,21 +91,20 @@ sealed class VisualEffect {
 data class VisualizerRenderConfig(
     // نظام الطبقات بدلاً من نمط واحد
     val layers: List<VisualEffect> = listOf(VisualEffect.SpectrumBars()),
-    
+
     val primaryColor: Color = Color(0xFF8B5CF6),
     val secondaryColor: Color = Color(0xFF06B6D4),
     val backgroundColor: Color = Color(0xFF0A0A0F),
-    
+
     // إعدادات عامة للتأثيرات (للتحكم السريع)
     val sensitivity: Float = 1.0f,
     val glowIntensity: Float = 0.85f,
     val barCount: Int = 48,
     val particleCount: Int = 120,
-    
-    // إعدادات الخلفية التفاعلية
+
+    // إعدادات الخلفية التفاعلية (حقل واحد للصورة: backgroundConfig.assetPath)
     val backgroundConfig: BackgroundConfig = BackgroundConfig(),
-    val customImageUri: String? = null,
-    
+
     val showTextOverlay: Boolean = true,
     val titleText: String = "",
     val artistText: String = "",

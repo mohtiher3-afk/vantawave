@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +109,7 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(
                                 Brush.linearGradient(listOf(VantaPrimary, VantaSecondary))
                             ),
@@ -126,14 +127,14 @@ fun HomeScreen(
 
                     Column {
                         Text(
-                            text = "VantaWave AI",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Black,
+                            text = "VantaWave",
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold,
                             color = VantaTextPrimary,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = (-0.6).sp
                         )
                         Text(
-                            text = "Music • Visuals • AI Lyrics",
+                            text = "Music • Visuals • Lyrics",
                             fontSize = 12.sp,
                             color = VantaSecondary,
                             fontWeight = FontWeight.Medium
@@ -166,7 +167,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 placeholder = { Text("Search visualizer modes...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(50),
                 singleLine = true
             )
             Spacer(modifier = Modifier.height(20.dp))
@@ -177,10 +178,10 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, VantaCardBorder, RoundedCornerShape(20.dp))
+                    .graphicsLayer(rotationZ = -1.2f)
+                    .clip(RoundedCornerShape(32.dp))
                     .testTag("hero_create_video_card"),
-                color = VantaSurfaceElevated
+                color = com.example.ui.theme.VantaFocusBlack
             ) {
                 Box(
                     modifier = Modifier
@@ -211,9 +212,9 @@ fun HomeScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Offline AI Audio Workstation",
+                                    text = "Offline Music Visualizer",
                                     fontSize = 12.sp,
-                                    color = VantaTextSecondary,
+                                    color = Color.White.copy(alpha = 0.7f),
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -222,10 +223,10 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "Audio Visualizer &\nAI Lyric Video Studio",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Black,
-                            color = VantaTextPrimary,
+                            text = "Music Visualizer &\nLyric Video Studio",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
                             lineHeight = 28.sp,
                             letterSpacing = (-0.3).sp
                         )
@@ -233,9 +234,9 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Real-time FFT audio spectrum analysis, customizable particle dynamics, and on-device offline AI karaoke lyrics.",
+                            text = "Layered visual effects, karaoke lyrics you control, and MP4 export. Preview animation is not audio-reactive yet.",
                             fontSize = 13.sp,
-                            color = VantaTextSecondary,
+                            color = Color.White.copy(alpha = 0.75f),
                             lineHeight = 18.sp
                         )
 
@@ -247,7 +248,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("home_create_video_cta"),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = VantaPrimary
                             )
@@ -266,6 +267,33 @@ fun HomeScreen(
                                 color = Color.White
                             )
                         }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Bento stat tiles — real library counts only.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp)),
+                    color = Color.White.copy(alpha = 0.55f)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text("${tracks.size}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = VantaTextPrimary)
+                        Text("tracks in library", fontSize = 12.sp, color = VantaTextSecondary)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp)),
+                    color = com.example.ui.theme.VantaFocusBlack
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text("${recentProjects.size}", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = VantaPrimary)
+                        Text("recent projects", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
                     }
                 }
             }
@@ -308,8 +336,8 @@ fun HomeScreen(
                         Surface(
                             modifier = Modifier
                                 .width(150.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, prim.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(32.dp))
+                                .border(1.dp, prim.copy(alpha = 0.4f), RoundedCornerShape(32.dp))
                                 .clickable { onProjectSelect(project) }
                                 .testTag("home_recent_project_${project.id}"),
                             color = VantaSurfaceVariant
@@ -369,7 +397,7 @@ fun HomeScreen(
                     color = VantaTextPrimary
                 )
                 Text(
-                    text = "${VisualizerPreset.ALL_PRESETS.size} Modes",
+                    text = "${VisualizerPreset.ALL_PRESETS.size} Presets",
                     fontSize = 12.sp,
                     color = VantaSecondary
                 )
@@ -394,8 +422,8 @@ fun HomeScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, primaryColor.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(32.dp))
+                            .border(1.dp, primaryColor.copy(alpha = 0.4f), RoundedCornerShape(32.dp))
                             .clickable { onPresetSelect(preset) }
                             .testTag("preset_card_${preset.name}"),
                         color = VantaSurfaceVariant
@@ -483,7 +511,7 @@ fun HomeScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(32.dp)),
                     color = VantaSurfaceVariant
                 ) {
                     Column(
@@ -513,7 +541,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable { onTrackSelect(track) }
                         .testTag("home_track_item_${track.id}"),
                     color = if (isCurrent) VantaSurfaceElevated else VantaSurface

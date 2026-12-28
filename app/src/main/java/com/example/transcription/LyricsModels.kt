@@ -9,11 +9,30 @@ enum class KaraokeStyle(val displayName: String, val description: String) {
     ELEGANT_MINIMAL("Elegant Minimal", "Clean typography with subtle under-glow and smooth transitions")
 }
 
+/**
+ * Where a lyric segment came from. Provenance is part of the data, not a
+ * marketing claim: only a real speech-recognition pass may ever produce
+ * [TRANSCRIBED], and no such pass exists in this build. Rows migrated from
+ * older schemas default to [UNKNOWN] — never to [TRANSCRIBED].
+ */
+enum class LyricsSource {
+    UNKNOWN,
+    TEMPLATE,
+    USER_EDITED,
+    TRANSCRIBED;
+
+    companion object {
+        fun fromName(name: String?): LyricsSource =
+            entries.firstOrNull { it.name == name } ?: UNKNOWN
+    }
+}
+
 data class WordTimestamp(
     val word: String,
     val startTimeMs: Long,
     val endTimeMs: Long,
-    val confidence: Float = 1.0f
+    /** Null unless a real recognizer measured it. Never fabricated. */
+    val confidence: Float? = null
 ) {
     val durationMs: Long
         get() = (endTimeMs - startTimeMs).coerceAtLeast(0)
@@ -28,7 +47,11 @@ data class LyricsSegment(
     val text: String,
     val words: List<WordTimestamp> = emptyList(),
     val isRtl: Boolean = false,
-    val confidence: Float = 0.95f
+    /** Null unless a real recognizer measured it. Never fabricated. */
+    val confidence: Float? = null,
+    val source: LyricsSource = LyricsSource.UNKNOWN,
+    /** True when timing was spread proportionally instead of measured. */
+    val timingEstimated: Boolean = false
 ) {
     val formattedTimestamp: String
         get() {

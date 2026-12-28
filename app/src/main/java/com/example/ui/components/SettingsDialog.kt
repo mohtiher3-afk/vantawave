@@ -57,9 +57,9 @@ fun SettingsDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .testTag("settings_dialog"),
-            color = VantaSurfaceElevated
+            color = Color(0xF2FFFBF5)
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 // Header
@@ -113,7 +113,7 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(if (isSelected) VantaSurfaceVariant else Color.Transparent)
                             .clickable { onSetSleepTimer(minutes) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -165,11 +165,11 @@ fun SettingsDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(18.dp))
                                         .border(
                                             width = if (isSelected) 2.dp else 1.dp,
                                             color = if (isSelected) accent.primary else VantaSurfaceVariant,
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(18.dp)
                                         )
                                         .clickable { onUpdateAccent(accent) }
                                         .testTag("theme_accent_${accent.name.lowercase()}"),
@@ -236,7 +236,7 @@ fun SettingsDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "VantaWave is a native offline music visualizer & video creator for TikTok, Reels, and YouTube Shorts. Features real-time audio FFT analysis and MediaCodec MP4 export.",
+                    text = "VantaWave is a native offline music visualizer & video creator for TikTok, Reels, and YouTube Shorts, with layered effects, karaoke lyrics, and MediaCodec MP4 export. Preview animation is not audio-reactive yet.",
                     fontSize = 12.sp,
                     color = VantaTextMuted,
                     lineHeight = 16.sp
@@ -247,7 +247,7 @@ fun SettingsDialog(
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = VantaPrimary)
                 ) {
                     Text("Close", color = Color.White)

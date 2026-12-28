@@ -119,10 +119,10 @@ fun ExportVideoDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, VantaPrimary.copy(alpha = 0.3f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(32.dp))
+                .border(1.dp, VantaPrimary.copy(alpha = 0.3f), RoundedCornerShape(32.dp))
                 .testTag("export_video_dialog"),
-            color = VantaSurfaceElevated
+            color = Color(0xF2FFFBF5)
         ) {
             Column(
                 modifier = Modifier
@@ -199,7 +199,7 @@ fun ExportVideoDialog(
                         )
 
                         Text(
-                            text = "Saved to Movies/VantaWave",
+                            text = exportProgress.outputFile?.let { "Saved to ${it.parent}" } ?: "Saved",
                             fontSize = 13.sp,
                             color = VantaTextSecondary
                         )
@@ -252,7 +252,7 @@ fun ExportVideoDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(VantaTertiary.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                                .background(VantaTertiary.copy(alpha = 0.15f), RoundedCornerShape(18.dp))
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -295,12 +295,12 @@ fun ExportVideoDialog(
                             val isSelected = selectedRatio.name == ratio.name
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(if (isSelected) VantaPrimary else VantaSurfaceVariant)
                                     .border(
                                         1.dp,
                                         if (isSelected) VantaSecondary else Color.Transparent,
-                                        RoundedCornerShape(12.dp)
+                                        RoundedCornerShape(18.dp)
                                     )
                                     .clickable { selectedRatio = ratio }
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -343,7 +343,7 @@ fun ExportVideoDialog(
                             val isSelected = selectedDurationOption == seconds
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(if (isSelected) VantaSecondary else VantaSurfaceVariant)
                                     .clickable { selectedDurationOption = seconds }
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -419,7 +419,7 @@ fun ExportVideoDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VantaPrimary
                         ),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(32.dp)
                     ) {
                         Text(
                             text = "Start Video Export",
